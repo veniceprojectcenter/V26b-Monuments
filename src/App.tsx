@@ -80,9 +80,12 @@ export default function App() {
   React.useEffect(() => {
     if (!hasOpenModal) return;
     const prevOverflow = document.body.style.overflow;
+    const prevOverscroll = document.body.style.overscrollBehavior;
     document.body.style.overflow = 'hidden';
+    document.body.style.overscrollBehavior = 'contain';
     return () => {
       document.body.style.overflow = prevOverflow;
+      document.body.style.overscrollBehavior = prevOverscroll;
     };
   }, [hasOpenModal]);
 
@@ -128,7 +131,7 @@ export default function App() {
   };
 
   const appContent = (
-    <div className="min-h-screen bg-[#ffffff] text-[#111827] selection:bg-[#fee2e2] selection:text-[#b91c1c] flex flex-col justify-between">
+    <div className="min-h-screen w-full overflow-visible overscroll-auto bg-[#ffffff] text-[#111827] selection:bg-[#fee2e2] selection:text-[#b91c1c] flex flex-col justify-between">
       {/* Sticky Google Maps Quota Warning Banner */}
       {quotaExceeded && (
         <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
@@ -149,7 +152,7 @@ export default function App() {
 
       {/* Explore Tab (kept mounted via CSS to avoid remounting Google Map across tab switches) */}
       <main
-        className={activeTab === 'explore' ? 'pb-20' : 'hidden'}
+        className={activeTab === 'explore' ? 'pb-20 overflow-visible overscroll-auto' : 'hidden'}
         aria-hidden={activeTab !== 'explore'}
       >
         {/* Header with Search and Categories */}

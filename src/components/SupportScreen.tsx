@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Camera, CheckCircle } from 'lucide-react';
+import { Camera, CheckCircle, ExternalLink } from 'lucide-react';
 import { REGIONAL_COLLECTIONS } from '../data/monuments';
 
+const CITIZEN_GIS_SURVEY_URL = 'https://arcg.is/X8W4y2';
+
 interface SupportScreenProps {
-  onOpenFieldSurvey: () => void;
   onOpenGisMap?: () => void;
   initialOpenDonationCollectionId?: string | null;
   onConsumeInitialDonation?: () => void;
@@ -16,7 +17,6 @@ const COLLECTION_DONATION_CARDS = REGIONAL_COLLECTIONS.map((col) => ({
 }));
 
 export const SupportScreen: React.FC<SupportScreenProps> = ({
-  onOpenFieldSurvey,
   initialOpenDonationCollectionId = null,
   onConsumeInitialDonation,
 }) => {
@@ -78,16 +78,19 @@ export const SupportScreen: React.FC<SupportScreenProps> = ({
           Spot an Uncataloged Statue, Relief, or Monument in Venice?
         </h3>
         <p className="text-xs sm:text-sm text-gray-300 mt-1 leading-relaxed">
-          Record up-to-date information directly with our streamlined 4-field survey: upload an image, capture GPS location, select artwork type (statue, relief, or monument), and provide field notes.
+          Record up-to-date information directly via our ArcGIS Survey123 citizen survey: upload an image, capture GPS location, select artwork type (statue, relief, or monument), and submit field notes.
         </p>
 
-        <button
-          onClick={onOpenFieldSurvey}
-          className="mt-4 w-full bg-[#b91c1c] hover:bg-[#991b1b] text-white py-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition active:scale-[0.98] shadow-sm cursor-pointer"
+        <a
+          href={CITIZEN_GIS_SURVEY_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-4 w-full min-h-[44px] bg-[#b91c1c] hover:bg-[#991b1b] text-white py-3 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition active:scale-[0.98] shadow-sm"
         >
-          <Camera className="w-4 h-4" />
-          <span>Launch 4-Field Citizen Survey</span>
-        </button>
+          <Camera className="w-4 h-4 shrink-0" />
+          <span>Open Citizen GIS Survey (Survey123)</span>
+          <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-90" />
+        </a>
       </div>
 
       {/* 2. Collection Donation Boxes (Between CITIZEN GIS SURVEY and UNESCO) */}

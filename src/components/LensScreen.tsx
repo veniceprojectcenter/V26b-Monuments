@@ -19,9 +19,11 @@ import {
   WifiOff,
   LocateFixed,
   Image as ImageIcon,
-  ArrowRight,
+  ExternalLink,
   Maximize2,
 } from 'lucide-react';
+
+const CITIZEN_GIS_SURVEY_URL = 'https://arcg.is/X8W4y2';
 import { DATASET_STATS } from '../data/monuments';
 import { Monument } from '../types';
 import { getCategoryPinTheme } from './VeniceGoogleMap';
@@ -38,7 +40,6 @@ interface LensScreenProps {
   onToggleRoute: (monumentId: string) => void;
   isInRoute: (monumentId: string) => boolean;
   onBrowseCatalog?: () => void;
-  onOpenCitizenSurvey?: () => void;
 }
 
 interface RecognitionResult {
@@ -57,7 +58,6 @@ export const LensScreen: React.FC<LensScreenProps> = ({
   onToggleRoute,
   isInRoute,
   onBrowseCatalog,
-  onOpenCitizenSurvey,
 }) => {
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -642,11 +642,12 @@ export const LensScreen: React.FC<LensScreenProps> = ({
                 </p>
               )}
 
-              {!recognitionError && onOpenCitizenSurvey && (
-                <button
-                  type="button"
-                  onClick={onOpenCitizenSurvey}
-                  className="w-full p-3.5 rounded-2xl bg-[#111827] hover:bg-black text-white flex items-center justify-between gap-3 transition active:scale-[0.99] cursor-pointer shadow-sm"
+              {!recognitionError && (
+                <a
+                  href={CITIZEN_GIS_SURVEY_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full p-3.5 rounded-2xl bg-[#111827] hover:bg-black text-white flex items-center justify-between gap-3 transition active:scale-[0.99] shadow-sm"
                 >
                   <div className="text-left min-w-0">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-red-300">
@@ -654,11 +655,11 @@ export const LensScreen: React.FC<LensScreenProps> = ({
                     </div>
                     <div className="text-xs font-bold text-white mt-0.5">
                       Log this uncatalogued artifact in the{' '}
-                      <span className="underline text-[#ff6d4d]">CITIZEN GIS SURVEY</span>
+                      <span className="underline text-[#ff6d4d]">CITIZEN GIS SURVEY (Survey123)</span>
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-[#ff6d4d] shrink-0" />
-                </button>
+                  <ExternalLink className="w-4 h-4 text-[#ff6d4d] shrink-0" />
+                </a>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

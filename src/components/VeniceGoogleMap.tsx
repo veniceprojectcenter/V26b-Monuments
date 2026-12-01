@@ -236,6 +236,10 @@ function MapCameraController({
       ? `${activeRouteId}:${fullRouteCoordinates.length}`
       : null;
 
+    if (!routeSignature) {
+      fittedRouteSignatureRef.current = null;
+    }
+
     if (
       routeSignature &&
       fullRouteCoordinates.length >= 2 &&

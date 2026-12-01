@@ -705,20 +705,19 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
 
   const apiKey = ((import.meta as any).env.VITE_GOOGLE_MAPS_API_KEY as string) || '';
 
-  const filteredMonuments = useMemo(
-    () =>
-      MONUMENTS.filter((m) => {
-        if (effectiveRoute && effectiveRoute.stops.some((s) => s.monumentId === m.id)) {
-          return true;
-        }
-        if (activeLayer === 'statues') return m.category === 'Statues';
-        if (activeLayer === 'reliefs') return m.category === 'Reliefs';
-        if (activeLayer === 'monuments') return m.category === 'Monuments';
-        if (activeLayer === '3d') return m.has3DModel;
-        return true;
-      }),
-    [effectiveRoute, activeLayer]
-  );
+  const filteredMonuments = useMemo(() => {
+    if (effectiveRoute) {
+      const routeMonumentIds = new Set(effectiveRoute.stops.map((s) => s.monumentId));
+      return MONUMENTS.filter((m) => routeMonumentIds.has(m.id));
+    }
+    return MONUMENTS.filter((m) => {
+      if (activeLayer === 'statues') return m.category === 'Statues';
+      if (activeLayer === 'reliefs') return m.category === 'Reliefs';
+      if (activeLayer === 'monuments') return m.category === 'Monuments';
+      if (activeLayer === '3d') return m.has3DModel;
+      return true;
+    });
+  }, [effectiveRoute, activeLayer]);
 
   const handleSelectPinMonument = useCallback((m: Monument) => {
     setSelectedMonument(m);
@@ -1044,8 +1043,9 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
         </div>
       )}
 
-      {/* Unified Non-Stacking Filter & Navigation Ribbon */}
-      <div className="bg-white/95 backdrop-blur-md px-3 sm:px-4 py-2 border-b border-[#e2e8f0] flex items-center gap-2 overflow-x-auto scroll-x-smooth no-scrollbar z-20 shrink-0 select-none">
+      {/* Unified Non-Stacking Filter & Navigation Ribbon (Full Map only; route mode shows only route pins) */}
+      {!effectiveRoute && (
+        <div className="bg-white/95 backdrop-blur-md px-3 sm:px-4 py-2 border-b border-[#e2e8f0] flex items-center gap-2 overflow-x-auto scroll-x-smooth no-scrollbar z-20 shrink-0 select-none">
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             onClick={() => setActiveLayer('all')}
@@ -1136,6 +1136,7 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
           })}
         </div>
       </div>
+      )}
 
       {/* Main Map Viewport */}
       <div className="relative flex-1 bg-[#131b2e] overflow-hidden select-none">

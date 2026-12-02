@@ -2,26 +2,13 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig } from 'vite';
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), '');
-  const mapsApiKey =
-    process.env.VITE_GOOGLE_MAPS_API_KEY ||
-    env.VITE_GOOGLE_MAPS_API_KEY ||
-    process.env.GOOGLE_MAPS_API_KEY ||
-    env.GOOGLE_MAPS_API_KEY ||
-    '';
-
+export default defineConfig(() => {
   return {
     plugins: [react(), tailwindcss()],
-    define: mapsApiKey
-      ? {
-          'import.meta.env.VITE_GOOGLE_MAPS_API_KEY': JSON.stringify(mapsApiKey),
-        }
-      : undefined,
     resolve: {
       alias: {
         '@': path.resolve(ROOT_DIR, '.'),

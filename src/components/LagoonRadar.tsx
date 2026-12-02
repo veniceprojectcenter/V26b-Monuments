@@ -1,19 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { RotateCw, ArrowUpRight, Compass } from 'lucide-react';
 import { MONUMENTS, DATASET_STATS } from '../data/monuments';
-import { getCategoryPinTheme } from './VeniceGoogleMap';
+import { getCategoryPinTheme } from './VeniceMap';
 
 interface LagoonRadarProps {
   onLaunchGis: () => void;
   onSelectMonumentId?: (id: string) => void;
   isVisible?: boolean;
-  quotaExceeded?: boolean;
 }
 
 export const LagoonRadar: React.FC<LagoonRadarProps> = ({
   onLaunchGis,
   onSelectMonumentId,
-  quotaExceeded = false,
 }) => {
   const [isScanning, setIsScanning] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -53,7 +51,7 @@ export const LagoonRadar: React.FC<LagoonRadarProps> = ({
   return (
     <div className="px-4 sm:px-6 max-w-4xl mx-auto w-full mb-6">
       <div className="bg-[#eceef0] rounded-3xl p-4 sm:p-5 shadow-xs border border-[#e0e3e5] relative overflow-hidden">
-        {/* Lightweight Cartographic Dorsoduro Radar Grid (preserves Google Maps API quota until GIS Map is launched) */}
+        {/* Lightweight Cartographic Dorsoduro Radar Grid (lightweight preview until the GIS Map is launched) */}
         <div className="relative w-full h-48 sm:h-56 bg-gradient-to-br from-[#0f172a] via-[#131b2e] to-[#1e293b] rounded-2xl overflow-hidden border border-[#c6c6cd]/40 shadow-inner">
           {/* Subtle Dorsoduro Canal & Cartographic Grid Contours */}
           <svg
@@ -110,12 +108,6 @@ export const LagoonRadar: React.FC<LagoonRadarProps> = ({
               <Compass className="w-3 h-3 text-[#b91c1c] shrink-0" />
               <span className="truncate">Venice Lagoon GIS • {MONUMENTS.length} Surveyed Works</span>
             </div>
-
-            {quotaExceeded && (
-              <span className="bg-amber-100/95 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full text-[10px] font-semibold shadow-xs shrink-0">
-                Offline Vector Mode
-              </span>
-            )}
           </div>
 
           {/* All Survey123 Monument Nodes plotted by exact lat/lng */}

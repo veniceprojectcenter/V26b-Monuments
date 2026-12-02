@@ -21,7 +21,7 @@ import {
   getRegionDisplayName,
 } from '../data/monuments';
 import { Monument, MonumentCategory, Sestiere } from '../types';
-import { getCategoryPinTheme } from './VeniceGoogleMap';
+import { getCategoryPinTheme } from './VeniceMap';
 import { ArtworkImage } from './ArtworkImage';
 
 interface CollectionScreenProps {

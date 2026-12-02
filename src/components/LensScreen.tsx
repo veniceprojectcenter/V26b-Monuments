@@ -26,7 +26,7 @@ import {
 const CITIZEN_GIS_SURVEY_URL = 'https://arcg.is/X8W4y2';
 import { DATASET_STATS } from '../data/monuments';
 import { Monument } from '../types';
-import { getCategoryPinTheme } from './VeniceGoogleMap';
+import { getCategoryPinTheme } from './VeniceMap';
 import { ImageLightboxModal } from './ImageLightboxModal';
 import { ArtworkImage } from './ArtworkImage';
 import {

@@ -1,7 +1,6 @@
-// Modern Google Maps Routes API (Route.computeRoutes) pedestrian routing utility for Venice calli and bridges.
-// Reference: https://developers.google.com/maps/documentation/javascript/routes?utm_campaign=gmp_mcp_codeassist_v1_aistudio
-
-declare const google: any;
+// Pedestrian routing for Venice calli and bridges, backed by OSRM over OpenStreetMap data.
+// Default server: the FOSSGIS public "routed-foot" instance (https://routing.openstreetmap.de).
+// Override with VITE_OSRM_URL (base URL without the trailing /route/v1/... part) for a self-hosted OSRM.
 
 export type RouteStatus = 'OK' | 'UNAVAILABLE' | 'QUOTA_EXCEEDED';
 
@@ -64,33 +63,19 @@ export interface RemainingRouteMetrics {
   distanceFromRouteMeters: number;
 }
 
-// In-memory session cache of valid computed walking legs keyed by exact 5-decimal origin->destination
-const SESSION_CACHE_PREFIX = 'pv_walk_leg_v1:';
+const OSRM_BASE_URL = (
+  ((import.meta as any).env?.VITE_OSRM_URL as string | undefined) ||
+  'https://routing.openstreetmap.de/routed-foot'
+).replace(/\/+$/, '');
+const OSRM_PROFILE = 'foot';
+// Keep multi-stop requests small enough for public OSRM instances
+const MAX_STOPS_PER_REQUEST = 25;
+
+// Session cache of computed walking legs keyed by exact 5-decimal origin->destination
+const SESSION_CACHE_PREFIX = 'pv_walk_leg_osrm_v1:';
 const pairLegCache: Record<string, ComputedWalkingLegResult> = {};
-// In-flight deduplication map to avoid duplicate Route.computeRoutes calls for the same pair
+// In-flight deduplication map to avoid duplicate requests for the same pair
 const inFlightRequests: Record<string, Promise<ComputedWalkingLegResult>> = {};
-// Track whether Maps quota has been reached in this session to avoid repeated failing calls
-const QUOTA_STORAGE_KEY = 'pv_gmp_quota_exceeded';
-let sessionQuotaExceeded = (() => {
-  try {
-    return typeof window !== 'undefined' && Boolean(window.sessionStorage?.getItem(QUOTA_STORAGE_KEY));
-  } catch {
-    return false;
-  }
-})();
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('gmp-quota-exceeded', () => {
-    sessionQuotaExceeded = true;
-  });
-  window.addEventListener('gmp-quota-reset', () => {
-    sessionQuotaExceeded = false;
-  });
-}
-
-export function isSessionQuotaExceeded(): boolean {
-  return sessionQuotaExceeded;
-}
 
 function toPairKey(origin: LatLngPoint, destination: LatLngPoint): string {
   return `${origin.lat.toFixed(5)},${origin.lng.toFixed(5)}->${destination.lat.toFixed(5)},${destination.lng.toFixed(5)}`;
@@ -163,47 +148,6 @@ export function computeBearing(from: LatLngPoint, to: LatLngPoint): number {
   return (brng + 360) % 360;
 }
 
-function stripHtmlTags(text: string): string {
-  return text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-}
-
-function formatManeuverLabel(maneuver: string | null | undefined): string {
-  switch ((maneuver || '').toUpperCase()) {
-    case 'TURN_LEFT':
-      return 'Turn left';
-    case 'TURN_SLIGHT_LEFT':
-      return 'Keep slight left';
-    case 'TURN_SHARP_LEFT':
-      return 'Turn sharp left';
-    case 'TURN_RIGHT':
-      return 'Turn right';
-    case 'TURN_SLIGHT_RIGHT':
-      return 'Keep slight right';
-    case 'TURN_SHARP_RIGHT':
-      return 'Turn sharp right';
-    case 'UTURN_LEFT':
-    case 'UTURN_RIGHT':
-      return 'Turn around';
-    case 'STRAIGHT':
-      return 'Continue straight ahead';
-    case 'DEPART':
-      return 'Start walking along the route';
-    default:
-      return 'Continue along pedestrian route';
-  }
-}
-
-function normalizeLatLng(point: any): LatLngPoint | null {
-  if (!point) return null;
-  const source = point.latLng ? point.latLng : point;
-  const lat = typeof source.lat === 'function' ? source.lat() : Number(source.lat);
-  const lng = typeof source.lng === 'function' ? source.lng() : Number(source.lng);
-  if (Number.isFinite(lat) && Number.isFinite(lng)) {
-    return { lat, lng };
-  }
-  return null;
-}
-
 function appendDeduplicatedPoints(target: LatLngPoint[], incoming: LatLngPoint[]) {
   for (const pt of incoming) {
     const prev = target[target.length - 1];
@@ -217,190 +161,198 @@ function appendDeduplicatedPoints(target: LatLngPoint[], incoming: LatLngPoint[]
   }
 }
 
-function extractLegPath(leg: any, fallbackRoutePath?: LatLngPoint[]): LatLngPoint[] {
-  const stepConcatPath: LatLngPoint[] = [];
-  if (Array.isArray(leg?.steps)) {
-    for (const step of leg.steps) {
-      if (Array.isArray(step?.path)) {
-        const pts = step.path.map(normalizeLatLng).filter(Boolean) as LatLngPoint[];
-        appendDeduplicatedPoints(stepConcatPath, pts);
-      }
+// ---- OSRM response parsing -------------------------------------------------
+
+function geoJsonToPath(geometry: any): LatLngPoint[] {
+  const coords: unknown = geometry?.coordinates;
+  if (!Array.isArray(coords)) return [];
+  const pts: LatLngPoint[] = [];
+  for (const c of coords) {
+    if (Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1])) {
+      pts.push({ lat: c[1], lng: c[0] });
     }
   }
-
-  const legOwnPath: LatLngPoint[] = [];
-  if (Array.isArray(leg?.path)) {
-    const pts = leg.path.map(normalizeLatLng).filter(Boolean) as LatLngPoint[];
-    appendDeduplicatedPoints(legOwnPath, pts);
-  }
-
-  // Prefer whichever source yields richer street-level geometry
-  if (stepConcatPath.length >= legOwnPath.length && stepConcatPath.length >= 2) {
-    return stepConcatPath;
-  }
-  if (legOwnPath.length >= 2) {
-    return legOwnPath;
-  }
-  if (fallbackRoutePath && fallbackRoutePath.length >= 2) {
-    return fallbackRoutePath;
-  }
-  return [];
+  return pts;
 }
 
-function extractLegSteps(
+// Map an OSRM maneuver onto the Google-style maneuver codes the UI already understands
+function toManeuverCode(type: string, modifier: string): string {
+  if (type === 'depart') return 'DEPART';
+  if (type === 'arrive') return 'ARRIVE';
+  switch (modifier) {
+    case 'left':
+      return 'TURN_LEFT';
+    case 'slight left':
+      return 'TURN_SLIGHT_LEFT';
+    case 'sharp left':
+      return 'TURN_SHARP_LEFT';
+    case 'right':
+      return 'TURN_RIGHT';
+    case 'slight right':
+      return 'TURN_SLIGHT_RIGHT';
+    case 'sharp right':
+      return 'TURN_SHARP_RIGHT';
+    case 'uturn':
+      return 'UTURN_LEFT';
+    default:
+      return 'STRAIGHT';
+  }
+}
+
+function buildInstruction(type: string, modifier: string, name: string): string {
+  const onto = name ? ` onto ${name}` : '';
+  const along = name ? ` along ${name}` : '';
+  switch (type) {
+    case 'depart':
+      return name ? `Head out along ${name}` : 'Start walking along the route';
+    case 'arrive':
+      return 'Arrive at the artwork';
+    case 'roundabout':
+    case 'rotary':
+      return `Go around the square${onto}`;
+    case 'new name':
+    case 'continue':
+      return modifier && modifier !== 'straight'
+        ? `Keep ${modifier}${onto}`
+        : `Continue straight${along}`;
+    case 'end of road':
+    case 'fork':
+    case 'turn':
+    default: {
+      if (!modifier || modifier === 'straight') return `Continue straight${along}`;
+      if (modifier === 'uturn') return 'Turn around';
+      if (modifier.startsWith('slight')) return `Keep ${modifier}${onto}`;
+      return `Turn ${modifier}${onto}`;
+    }
+  }
+}
+
+function parseOsrmLeg(
   leg: any,
   origin: LatLngPoint,
   destination: LatLngPoint
-): WalkingStep[] {
+): ComputedWalkingLegResult {
+  const directDistanceMeters = Math.max(0, Math.round(getDistanceKm(origin, destination) * 1000));
+  const path: LatLngPoint[] = [];
   const steps: WalkingStep[] = [];
-  if (!Array.isArray(leg?.steps)) return steps;
 
-  for (const rawStep of leg.steps) {
-    const stepPath: LatLngPoint[] = [];
-    if (Array.isArray(rawStep?.path)) {
-      const pts = rawStep.path.map(normalizeLatLng).filter(Boolean) as LatLngPoint[];
-      appendDeduplicatedPoints(stepPath, pts);
-    }
+  for (const rawStep of Array.isArray(leg?.steps) ? leg.steps : []) {
+    const stepPath = geoJsonToPath(rawStep?.geometry);
+    appendDeduplicatedPoints(path, stepPath);
 
-    const startLoc = normalizeLatLng(rawStep?.startLocation) || stepPath[0] || origin;
-    const endLoc =
-      normalizeLatLng(rawStep?.endLocation) || stepPath[stepPath.length - 1] || destination;
-    const distMeters =
-      typeof rawStep?.distanceMeters === 'number' && Number.isFinite(rawStep.distanceMeters)
-        ? rawStep.distanceMeters
-        : computePolylineLengthMeters(stepPath);
-    const durMillis =
-      typeof rawStep?.staticDurationMillis === 'number' &&
-      Number.isFinite(rawStep.staticDurationMillis)
-        ? rawStep.staticDurationMillis
-        : 0;
-    const maneuver = rawStep?.maneuver ? String(rawStep.maneuver) : 'STRAIGHT';
+    const type = String(rawStep?.maneuver?.type || '');
+    const modifier = String(rawStep?.maneuver?.modifier || '');
+    // OSRM emits a zero-length "arrive" step at the end of each leg; the UI shows arrival separately
+    if (type === 'arrive' && !(rawStep?.distance > 0)) continue;
 
-    const rawInstructions = rawStep?.instructions
-      ? stripHtmlTags(String(rawStep.instructions))
-      : '';
-    const instruction = rawInstructions || formatManeuverLabel(maneuver);
-
+    const distMeters = Number.isFinite(rawStep?.distance)
+      ? rawStep.distance
+      : computePolylineLengthMeters(stepPath);
+    const durMillis = Number.isFinite(rawStep?.duration) ? Math.round(rawStep.duration * 1000) : 0;
     steps.push({
-      instruction,
-      maneuver,
+      instruction: buildInstruction(type, modifier, String(rawStep?.name || '').trim()),
+      maneuver: toManeuverCode(type, modifier),
       distanceMeters: distMeters,
       durationMillis: durMillis,
-      distanceText: rawStep?.localizedValues?.distance || formatDistance(distMeters),
-      durationText:
-        rawStep?.localizedValues?.staticDuration || formatWalkingDuration(durMillis),
+      distanceText: formatDistance(distMeters),
+      durationText: formatWalkingDuration(durMillis),
       path: stepPath,
-      startLocation: startLoc,
-      endLocation: endLoc,
+      startLocation: stepPath[0] || origin,
+      endLocation: stepPath[stepPath.length - 1] || destination,
     });
   }
 
-  return steps;
-}
-
-function parseComputedLeg(
-  leg: any,
-  origin: LatLngPoint,
-  destination: LatLngPoint,
-  routeFallbackPath?: LatLngPoint[],
-  routeDistanceMeters?: number,
-  routeDurationMillis?: number,
-  routeLocalizedValues?: any
-): ComputedWalkingLegResult {
-  const directDistanceMeters = Math.max(0, Math.round(getDistanceKm(origin, destination) * 1000));
-  const finalPath = extractLegPath(leg, routeFallbackPath);
-  const steps = extractLegSteps(leg, origin, destination);
-
-  if (finalPath.length < 2) {
+  if (path.length < 2) {
     return buildUnavailableResult(
       origin,
       destination,
       'UNAVAILABLE',
-      'Google Maps did not return a walkable pedestrian geometry for this segment.'
+      'No walkable pedestrian geometry was returned for this segment.'
     );
   }
 
-  const rawDist =
-    typeof leg?.distanceMeters === 'number' && Number.isFinite(leg.distanceMeters)
-      ? leg.distanceMeters
-      : typeof routeDistanceMeters === 'number' && Number.isFinite(routeDistanceMeters)
-      ? routeDistanceMeters
-      : computePolylineLengthMeters(finalPath);
-
-  const rawDur =
-    typeof leg?.durationMillis === 'number' && Number.isFinite(leg.durationMillis)
-      ? leg.durationMillis
-      : typeof leg?.staticDurationMillis === 'number' &&
-        Number.isFinite(leg.staticDurationMillis)
-      ? leg.staticDurationMillis
-      : typeof routeDurationMillis === 'number' && Number.isFinite(routeDurationMillis)
-      ? routeDurationMillis
-      : Math.round((rawDist / 1.25) * 1000);
-
-  const distanceText =
-    leg?.localizedValues?.distance ||
-    routeLocalizedValues?.distance ||
-    formatDistance(rawDist);
-  const durationText =
-    leg?.localizedValues?.duration ||
-    leg?.localizedValues?.staticDuration ||
-    routeLocalizedValues?.duration ||
-    routeLocalizedValues?.staticDuration ||
-    formatWalkingDuration(rawDur);
+  const rawDist = Number.isFinite(leg?.distance) ? leg.distance : computePolylineLengthMeters(path);
+  const rawDur = Number.isFinite(leg?.duration)
+    ? leg.duration * 1000
+    : Math.round((rawDist / 1.25) * 1000);
 
   return {
     status: 'OK',
-    path: finalPath,
+    path,
     steps,
-    distanceText,
-    durationText,
+    distanceText: formatDistance(rawDist),
+    durationText: formatWalkingDuration(rawDur),
     distanceMeters: Math.round(rawDist),
     durationMillis: Math.round(rawDur),
     directDistanceMeters,
   };
 }
 
-function isQuotaError(err: unknown): boolean {
-  const msg = String(
-    (err as any)?.message || (err as any)?.status || (err as any)?.code || err || ''
-  ).toUpperCase();
-  return (
-    msg.includes('RESOURCE_EXHAUSTED') ||
-    msg.includes('OVER_QUERY_LIMIT') ||
-    msg.includes('QUOTA') ||
-    msg.includes('429')
-  );
+class RoutingError extends Error {
+  constructor(public readonly status: 'UNAVAILABLE' | 'QUOTA_EXCEEDED', message: string) {
+    super(message);
+  }
 }
 
-function classifyRoutingError(err: unknown): {
-  status: 'UNAVAILABLE' | 'QUOTA_EXCEEDED';
-  reason: string;
-} {
-  if (isQuotaError(err)) {
-    return {
-      status: 'QUOTA_EXCEEDED',
-      reason:
-        'Google Maps Routes request quota reached for this key. Walking directions are temporarily unavailable.',
-    };
+/** Request a walking route through all `points` (in order) and return OSRM's legs. */
+async function requestOsrmLegs(points: LatLngPoint[]): Promise<any[]> {
+  const coords = points.map((p) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(';');
+  const url =
+    `${OSRM_BASE_URL}/route/v1/${OSRM_PROFILE}/${coords}` +
+    '?overview=false&geometries=geojson&steps=true&continue_straight=false';
+
+  let response: Response;
+  try {
+    response = await fetch(url);
+  } catch {
+    throw new RoutingError('UNAVAILABLE', 'Network error while requesting walking directions.');
   }
-  const msg = String((err as any)?.message || err || '').toUpperCase();
-  if (msg.includes('ZERO_RESULTS') || msg.includes('NO_ROUTE') || msg.includes('NOT_FOUND')) {
-    return {
-      status: 'UNAVAILABLE',
-      reason:
-        'No continuous pedestrian walkway or bridge route was found between these points.',
-    };
+
+  if (response.status === 429) {
+    throw new RoutingError(
+      'QUOTA_EXCEEDED',
+      'The walking-route server is rate limiting requests. Try again in a minute.'
+    );
   }
-  if (msg.includes('NETWORK') || msg.includes('FAILED TO FETCH')) {
-    return {
-      status: 'UNAVAILABLE',
-      reason: 'Network error while requesting walking directions from Google Maps.',
-    };
+
+  let body: any = null;
+  try {
+    body = await response.json();
+  } catch {
+    // fall through to the error below
   }
-  return {
-    status: 'UNAVAILABLE',
-    reason: 'Walking directions could not be calculated along Venice pedestrian walkways.',
-  };
+
+  if (!response.ok || body?.code !== 'Ok' || !Array.isArray(body?.routes?.[0]?.legs)) {
+    const code = String(body?.code || response.status);
+    throw new RoutingError(
+      'UNAVAILABLE',
+      code === 'NoRoute' || code === 'NoSegment'
+        ? 'No continuous pedestrian walkway or bridge route was found between these points.'
+        : 'Walking directions could not be calculated along Venice pedestrian walkways.'
+    );
+  }
+
+  const legs = body.routes[0].legs;
+  if (legs.length !== points.length - 1) {
+    throw new RoutingError('UNAVAILABLE', 'The walking-route server returned an incomplete route.');
+  }
+  return legs;
+}
+
+function routingErrorToResult(
+  err: unknown,
+  origin: LatLngPoint,
+  destination: LatLngPoint
+): ComputedWalkingLegResult {
+  if (err instanceof RoutingError) {
+    return buildUnavailableResult(origin, destination, err.status, err.message);
+  }
+  return buildUnavailableResult(
+    origin,
+    destination,
+    'UNAVAILABLE',
+    'Walking directions could not be calculated along Venice pedestrian walkways.'
+  );
 }
 
 export function buildUnavailableResult(
@@ -424,14 +376,12 @@ export function buildUnavailableResult(
 }
 
 /**
- * Fetch a single walking leg between two coordinates using Google Maps Routes API
- * (`Route.computeRoutes` with `WALKING` mode and `HIGH_QUALITY` polyline geometry).
+ * Fetch a single walking leg between two coordinates from OSRM.
  * Never substitutes a straight-line polyline or fabricated metrics on failure.
  */
 export async function fetchSingleWalkingLeg(
   origin: LatLngPoint,
   destination: LatLngPoint,
-  routesLib?: any,
   options?: { bypassCache?: boolean }
 ): Promise<ComputedWalkingLegResult> {
   const directKm = getDistanceKm(origin, destination);
@@ -473,91 +423,16 @@ export async function fetchSingleWalkingLeg(
     return inFlightRequests[cacheKey];
   }
 
-  const canImportRoutes =
-    typeof window !== 'undefined' &&
-    Boolean(routesLib?.Route?.computeRoutes || (window as any).google?.maps?.importLibrary);
-
-  if (sessionQuotaExceeded) {
-    return buildUnavailableResult(
-      origin,
-      destination,
-      'QUOTA_EXCEEDED',
-      'Google Maps Routes request quota reached for this key. Walking directions are temporarily unavailable.'
-    );
-  }
-
-  if (!canImportRoutes) {
-    return buildUnavailableResult(
-      origin,
-      destination,
-      'UNAVAILABLE',
-      'Google Maps Routes library is still loading or unavailable.'
-    );
-  }
-
   const requestPromise = (async (): Promise<ComputedWalkingLegResult> => {
     try {
-      const lib = routesLib?.Route ? routesLib : await google.maps.importLibrary('routes');
-      const RouteClass = lib?.Route;
-      if (!RouteClass?.computeRoutes) {
-        return buildUnavailableResult(
-          origin,
-          destination,
-          'UNAVAILABLE',
-          'Google Maps Routes service is unavailable in this session.'
-        );
-      }
-
-      const travelMode = lib?.TravelMode?.WALKING || 'WALKING';
-      const polylineQuality = lib?.PolylineQuality?.HIGH_QUALITY || 'HIGH_QUALITY';
-
-      const response = await RouteClass.computeRoutes({
-        origin,
-        destination,
-        travelMode,
-        polylineQuality,
-        fields: ['path', 'distanceMeters', 'durationMillis', 'legs', 'localizedValues'],
-      });
-
-      const primaryRoute = response?.routes?.[0];
-      if (!primaryRoute) {
-        return buildUnavailableResult(
-          origin,
-          destination,
-          'UNAVAILABLE',
-          'No walkable pedestrian path found along Venice streets and bridges between these points.'
-        );
-      }
-
-      const routeFallbackPath: LatLngPoint[] = Array.isArray(primaryRoute.path)
-        ? (primaryRoute.path.map(normalizeLatLng).filter(Boolean) as LatLngPoint[])
-        : [];
-      const primaryLeg = primaryRoute.legs?.[0];
-
-      const result = parseComputedLeg(
-        primaryLeg || { path: routeFallbackPath },
-        origin,
-        destination,
-        routeFallbackPath,
-        primaryRoute.distanceMeters,
-        primaryRoute.durationMillis,
-        primaryRoute.localizedValues
-      );
-
+      const [leg] = await requestOsrmLegs([origin, destination]);
+      const result = parseOsrmLeg(leg, origin, destination);
       if (result.status === 'OK') {
         setCachedLeg(cacheKey, result);
       }
-
       return result;
     } catch (err) {
-      if (isQuotaError(err)) {
-        sessionQuotaExceeded = true;
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
-        }
-      }
-      const { status, reason } = classifyRoutingError(err);
-      return buildUnavailableResult(origin, destination, status, reason);
+      return routingErrorToResult(err, origin, destination);
     } finally {
       delete inFlightRequests[cacheKey];
     }
@@ -568,14 +443,11 @@ export async function fetchSingleWalkingLeg(
 }
 
 /**
- * Fetch an entire multi-stop pedestrian route using `intermediates` in Google Maps `Route.computeRoutes`
- * so a 9-stop Venice trail consumes 1 API request instead of 8 while retaining per-leg street geometry
- * and turn-by-turn steps. Falls back to per-leg requests ONLY for non-quota partial errors.
+ * Fetch an entire multi-stop pedestrian route in one OSRM request (chunked for long trails),
+ * keeping per-leg street geometry and turn-by-turn steps. Falls back to per-leg requests when
+ * a chunk fails (e.g. one unreachable stop) so the valid legs still render.
  */
-export async function fetchMultiStopWalkingRoute(
-  stops: LatLngPoint[],
-  routesLib?: any
-): Promise<MultiStopRouteResult> {
+export async function fetchMultiStopWalkingRoute(stops: LatLngPoint[]): Promise<MultiStopRouteResult> {
   if (stops.length < 2) {
     return {
       legs: [],
@@ -586,148 +458,53 @@ export async function fetchMultiStopWalkingRoute(
     };
   }
 
-  // 1. Serve immediately from cache if every pair is already cached
+  // Serve immediately from cache if every pair is already cached
   const cachedLegs: ComputedWalkingLegResult[] = [];
-  let allCached = true;
   for (let i = 0; i < stops.length - 1; i++) {
-    const key = toPairKey(stops[i], stops[i + 1]);
-    const cached = getCachedLeg(key);
-    if (cached) {
-      cachedLegs.push(cached);
-    } else {
-      allCached = false;
-      break;
-    }
+    const cached = getCachedLeg(toPairKey(stops[i], stops[i + 1]));
+    if (!cached) break;
+    cachedLegs.push(cached);
   }
-  if (allCached && cachedLegs.length === stops.length - 1) {
+  if (cachedLegs.length === stops.length - 1) {
     return summarizeMultiStopLegs(cachedLegs);
   }
 
-  if (sessionQuotaExceeded) {
-    const quotaLegs = stops
-      .slice(0, -1)
-      .map((s, i) =>
-        buildUnavailableResult(
-          s,
-          stops[i + 1],
-          'QUOTA_EXCEEDED',
-          'Google Maps Routes request quota reached for this key. Walking directions are temporarily unavailable.'
-        )
-      );
-    return summarizeMultiStopLegs(quotaLegs);
-  }
-
   if (stops.length === 2) {
-    const single = await fetchSingleWalkingLeg(stops[0], stops[1], routesLib);
-    return summarizeMultiStopLegs([single]);
+    return summarizeMultiStopLegs([await fetchSingleWalkingLeg(stops[0], stops[1])]);
   }
 
-  const canImportRoutes =
-    typeof window !== 'undefined' &&
-    Boolean(routesLib?.Route?.computeRoutes || (window as any).google?.maps?.importLibrary);
+  const allLegs: ComputedWalkingLegResult[] = [];
+  let chunkStart = 0;
+  while (chunkStart < stops.length - 1) {
+    const chunkEnd = Math.min(stops.length - 1, chunkStart + MAX_STOPS_PER_REQUEST - 1);
+    const chunkStops = stops.slice(chunkStart, chunkEnd + 1);
 
-  if (!canImportRoutes) {
-    const loadingLegs = stops
-      .slice(0, -1)
-      .map((s, i) =>
-        buildUnavailableResult(
-          s,
-          stops[i + 1],
-          'UNAVAILABLE',
-          'Google Maps Routes library is still loading or unavailable.'
-        )
-      );
-    return summarizeMultiStopLegs(loadingLegs);
-  }
-
-  try {
-    const lib = routesLib?.Route ? routesLib : await google.maps.importLibrary('routes');
-    const RouteClass = lib?.Route;
-    if (!RouteClass?.computeRoutes) {
-      throw new Error('Route.computeRoutes unavailable');
-    }
-
-    const travelMode = lib?.TravelMode?.WALKING || 'WALKING';
-    const polylineQuality = lib?.PolylineQuality?.HIGH_QUALITY || 'HIGH_QUALITY';
-
-    // Chunk at max 26 stops (24 intermediates) per Google Routes API spec
-    const allLegs: ComputedWalkingLegResult[] = [];
-    let chunkStart = 0;
-
-    while (chunkStart < stops.length - 1) {
-      const chunkEnd = Math.min(stops.length - 1, chunkStart + 25);
-      const chunkStops = stops.slice(chunkStart, chunkEnd + 1);
-      const origin = chunkStops[0];
-      const destination = chunkStops[chunkStops.length - 1];
-      const intermediates = chunkStops.slice(1, -1).map((loc) => ({ location: loc }));
-
-      const response = await RouteClass.computeRoutes({
-        origin,
-        destination,
-        ...(intermediates.length > 0 ? { intermediates } : {}),
-        travelMode,
-        polylineQuality,
-        fields: ['path', 'distanceMeters', 'durationMillis', 'legs', 'localizedValues'],
-      });
-
-      const primaryRoute = response?.routes?.[0];
-      if (!primaryRoute || !Array.isArray(primaryRoute.legs) || primaryRoute.legs.length !== chunkStops.length - 1) {
-        throw new Error('ZERO_RESULTS');
-      }
-
+    try {
+      const legs = await requestOsrmLegs(chunkStops);
       for (let i = 0; i < chunkStops.length - 1; i++) {
-        const legOrigin = chunkStops[i];
-        const legDest = chunkStops[i + 1];
-        const parsed = parseComputedLeg(primaryRoute.legs[i], legOrigin, legDest);
+        const parsed = parseOsrmLeg(legs[i], chunkStops[i], chunkStops[i + 1]);
         if (parsed.status === 'OK') {
-          setCachedLeg(toPairKey(legOrigin, legDest), parsed);
+          setCachedLeg(toPairKey(chunkStops[i], chunkStops[i + 1]), parsed);
         }
         allLegs.push(parsed);
       }
-
-      chunkStart = chunkEnd;
-    }
-
-    return summarizeMultiStopLegs(allLegs);
-  } catch (err) {
-    if (isQuotaError(err)) {
-      sessionQuotaExceeded = true;
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
-      }
-      const quotaLegs = stops
-        .slice(0, -1)
-        .map((s, i) =>
-          buildUnavailableResult(
-            s,
-            stops[i + 1],
-            'QUOTA_EXCEEDED',
-            'Google Maps Routes request quota reached for this key. Walking directions are temporarily unavailable.'
-          )
-        );
-      return summarizeMultiStopLegs(quotaLegs);
-    }
-
-    // For non-quota multi-stop failures (e.g. 1 unreachable waypoint), resolve leg-by-leg
-    // so valid segments remain walkable while broken segments report cleanly without straight lines.
-    const perLegResults: ComputedWalkingLegResult[] = [];
-    for (let i = 0; i < stops.length - 1; i++) {
-      if (sessionQuotaExceeded) {
-        perLegResults.push(
-          buildUnavailableResult(
-            stops[i],
-            stops[i + 1],
-            'QUOTA_EXCEEDED',
-            'Google Maps Routes request quota reached for this key.'
-          )
-        );
+    } catch (err) {
+      if (err instanceof RoutingError && err.status === 'QUOTA_EXCEEDED') {
+        for (let i = 0; i < chunkStops.length - 1; i++) {
+          allLegs.push(routingErrorToResult(err, chunkStops[i], chunkStops[i + 1]));
+        }
       } else {
-        const res = await fetchSingleWalkingLeg(stops[i], stops[i + 1], routesLib);
-        perLegResults.push(res);
+        // Resolve leg-by-leg so valid segments stay walkable while broken ones report cleanly
+        for (let i = 0; i < chunkStops.length - 1; i++) {
+          allLegs.push(await fetchSingleWalkingLeg(chunkStops[i], chunkStops[i + 1]));
+        }
       }
     }
-    return summarizeMultiStopLegs(perLegResults);
+
+    chunkStart = chunkEnd;
   }
+
+  return summarizeMultiStopLegs(allLegs);
 }
 
 function summarizeMultiStopLegs(legs: ComputedWalkingLegResult[]): MultiStopRouteResult {
@@ -759,18 +536,6 @@ function summarizeMultiStopLegs(legs: ComputedWalkingLegResult[]): MultiStopRout
     failedLegCount,
     errorReason: firstError,
   };
-}
-
-/**
- * Legacy-compatible helper returning legs array for callers expecting `ComputedWalkingLegResult[]`.
- */
-export async function fetchAllRouteLegsWithSteps(
-  stops: LatLngPoint[],
-  _routeId?: string,
-  routesLib?: any
-): Promise<ComputedWalkingLegResult[]> {
-  const multi = await fetchMultiStopWalkingRoute(stops, routesLib);
-  return multi.legs;
 }
 
 /**
@@ -887,7 +652,7 @@ export function distanceFromPointToPolylineMeters(
 
 /**
  * Split a polyline into `behindPath` (portion already traversed behind `userLocation`)
- * and `aheadPath` (remaining path forward from `userLocation`), matching Google Maps navigation tracks.
+ * and `aheadPath` (remaining path forward from `userLocation`), matching turn-by-turn navigation tracks.
  */
 export function splitPolylineAtLocation(
   path: LatLngPoint[],
@@ -938,7 +703,7 @@ export function splitPolylineAtLocation(
 
 /**
  * Dynamically calculate remaining walking distance, remaining ETA, and active step progress
- * along an authentic Google Maps pedestrian polyline.
+ * along a computed pedestrian polyline.
  */
 export function computeRemainingRouteMetrics(
   userLocation: LatLngPoint | null,
@@ -977,7 +742,7 @@ export function computeRemainingRouteMetrics(
     remainingPolyMeters += getDistanceKm(path[i], path[i + 1]) * 1000;
   }
 
-  // Scale proportionally onto Google's reported route distance/duration
+  // Scale proportionally onto the reported route distance/duration
   const progressFraction = Math.max(0, Math.min(1, remainingPolyMeters / fullPolyMeters));
   const remainingDistanceMeters = Math.max(
     0,

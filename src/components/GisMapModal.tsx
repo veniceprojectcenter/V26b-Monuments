@@ -25,11 +25,11 @@ import { isPremadeTrail } from '../services/trailPhotos';
 import { TrailPhotoUploadModal } from './TrailPhotoUploadModal';
 import { ArtworkImage } from './ArtworkImage';
 import {
-  VeniceGoogleMap,
+  VeniceMap,
   ApproachRouteInfo,
   ActiveLegInfo,
   RouteSummaryInfo,
-} from './VeniceGoogleMap';
+} from './VeniceMap';
 import {
   LatLngPoint,
   RouteStatus,
@@ -51,7 +51,6 @@ interface GisMapModalProps {
   activeRoute?: CuratedTrail | null;
   onClearActiveRoute?: () => void;
   activeStopIndex?: number;
-  quotaExceeded?: boolean;
   onOpenTrailPhotosInMenu?: (trail: CuratedTrail) => void;
 }
 
@@ -85,7 +84,6 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
   activeRoute,
   onClearActiveRoute,
   activeStopIndex = 0,
-  quotaExceeded = false,
   onOpenTrailPhotosInMenu,
 }) => {
   const [currentCenter, setCurrentCenter] = useState(
@@ -367,7 +365,7 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
     }
   }, [isOpen]);
 
-  // Auto-enter Google Maps-style walking navigation once per open/route transition
+  // Auto-enter turn-by-turn walking navigation once per open/route transition
   useEffect(() => {
     if (!isOpen) return;
 
@@ -702,8 +700,6 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
     };
   }, [navigationPhase, userApproachInfo, activeLegInfo, userLocation, navTargetMonument]);
 
-  const apiKey = ((import.meta as any).env.VITE_GOOGLE_MAPS_API_KEY as string) || '';
-
   const filteredMonuments = useMemo(() => {
     if (effectiveRoute) {
       const routeMonumentIds = new Set(effectiveRoute.stops.map((s) => s.monumentId));
@@ -767,7 +763,7 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
 
   const showPremadeRoutePhotoButton = isPremadeTrail(effectiveRoute);
 
-  // Header route total label: strictly use authentic Google Maps total when computed, never fake straight-line multiplier
+  // Header route total label: use the computed walking total when available, never fake straight-line multiplier
   const routeSummaryBadgeText = (() => {
     if (!effectiveRoute) return '';
     if (routeSummaryInfo?.isCalculating) {
@@ -1108,8 +1104,7 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
 
       {/* Main Map Viewport */}
       <div className="relative flex-1 bg-[#131b2e] overflow-hidden select-none">
-        <VeniceGoogleMap
-          apiKey={apiKey}
+        <VeniceMap
           monuments={filteredMonuments}
           selectedMonument={selectedMonument}
           onSelectMonument={handleSelectPinMonument}
@@ -1133,7 +1128,6 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
           onActiveLegInfoChange={handleActiveLegInfoChange}
           onRouteSummaryChange={handleRouteSummaryChange}
           isVisible={isOpen}
-          quotaExceeded={quotaExceeded}
         />
 
         {/* Bottom Dock Container */}
@@ -1179,7 +1173,7 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
             </div>
           )}
 
-          {/* Option A: Live Google Maps Turn-by-Turn Walking Directions Card */}
+          {/* Option A: Live Turn-by-Turn Walking Directions Card */}
           {showDirectionsCard && (
             <div className="pointer-events-auto w-full sm:w-[28rem] bg-[#0f172a]/95 backdrop-blur-md text-white rounded-3xl p-4 shadow-2xl border border-white/15 animate-in slide-in-from-bottom duration-200">
               <div className="flex items-start gap-3">
@@ -1244,7 +1238,7 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
                       </p>
                       <p className="text-xs text-white/80 leading-relaxed">
                         {activeNavData.errorReason ||
-                          'Google Maps could not compute a continuous pedestrian route along Venice walkways and bridges.'}
+                          'Could not compute a continuous pedestrian route along Venice walkways and bridges.'}
                       </p>
                       {activeNavData.directDistanceText && (
                         <p className="text-[11px] font-mono text-white/65">

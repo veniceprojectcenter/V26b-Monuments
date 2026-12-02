@@ -1,0 +1,20 @@
+{
+  "artifacts": [
+    {
+      "rizzi_code": "SM-0001",
+      "title": "Example relief, San Marco",
+      "collections": [
+        { "year": 2009, "label": "PreserVenice survey", "images": ["photos/2009/SM-0001_a.jpg", "photos/2009/SM-0001_b.jpg"] },
+        { "year": 2026, "label": "2026 field survey", "images": ["photos/2026/SM-0001_1.jpg", "https://example.org/SM-0001_2.jpg"] }
+      ]
+    },
+    {
+      "rizzi_code": "DD-0042",
+      "collections": [
+        { "year": 2004, "images": ["photos/2004/DD-0042.jpg"] },
+        { "year": 2014, "images": ["photos/2014/DD-0042.jpg"] },
+        { "year": 2026, "images": ["photos/2026/DD-0042_1.jpg"] }
+      ]
+    }
+  ]
+}

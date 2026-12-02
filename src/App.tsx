@@ -13,7 +13,6 @@ import { CollectionScreen } from './components/CollectionScreen';
 import { RoutesScreen } from './components/RoutesScreen';
 import { SupportScreen } from './components/SupportScreen';
 import { SettingsScreen } from './components/SettingsScreen';
-import { FieldSurveyModal } from './components/FieldSurveyModal';
 import { LensScreen } from './components/LensScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LanguageToggle } from './components/LanguageToggle';
@@ -45,7 +44,6 @@ export default function App() {
   const [isGisMapOpen, setIsGisMapOpen] = useState(false);
   const [hasOpenedGisMap, setHasOpenedGisMap] = useState(false);
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
-  const [isFieldSurveyModalOpen, setIsFieldSurveyModalOpen] = useState(false);
   const [selectedMonumentForModal, setSelectedMonumentForModal] = useState<Monument | null>(null);
   const [selectedTrailForNavigation, setSelectedTrailForNavigation] = useState<CuratedTrail | null>(null);
   const [activeRouteForMap, setActiveRouteForMap] = useState<CuratedTrail | null>(null);
@@ -78,8 +76,7 @@ export default function App() {
   const hasOpenModal =
     isGisMapOpen ||
     Boolean(selectedMonumentForModal) ||
-    isFilterModalOpen ||
-    isFieldSurveyModalOpen;
+    isFilterModalOpen;
 
   React.useEffect(() => {
     if (!hasOpenModal) return;
@@ -181,6 +178,7 @@ export default function App() {
           }}
           onOpenFilter={() => setIsFilterModalOpen(true)}
           onOpenGisMap={() => {
+            setActiveRouteForMap(null);
             setGisTargetCoords(null);
             setIsGisMapOpen(true);
           }}
@@ -195,6 +193,7 @@ export default function App() {
           isVisible={activeTab === 'explore'}
           quotaExceeded={quotaExceeded}
           onLaunchGis={() => {
+            setActiveRouteForMap(null);
             setGisTargetCoords(null);
             setIsGisMapOpen(true);
           }}
@@ -225,6 +224,7 @@ export default function App() {
         <QuickNavigation
           onSelectCategory={handleCategoryFromQuickNav}
           onOpenGis3D={() => {
+            setActiveRouteForMap(null);
             setGisTargetCoords(null);
             setIsGisMapOpen(true);
           }}
@@ -238,6 +238,7 @@ export default function App() {
           savedRouteIds={savedRouteIds}
           onOpenFilter={() => setIsFilterModalOpen(true)}
           onOpenGisMap={() => {
+            setActiveRouteForMap(null);
             setGisTargetCoords(null);
             setIsGisMapOpen(true);
           }}
@@ -260,6 +261,7 @@ export default function App() {
         <LensScreen
           onSelectMonument={(m) => setSelectedMonumentForModal(m)}
           onOpenGisLocation={(coords) => {
+            setActiveRouteForMap(null);
             setGisTargetCoords(coords);
             setIsGisMapOpen(true);
           }}
@@ -270,7 +272,6 @@ export default function App() {
             setActiveTab('collection');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          onOpenCitizenSurvey={() => setIsFieldSurveyModalOpen(true)}
         />
       )}
 
@@ -281,6 +282,7 @@ export default function App() {
           onClearCustomRoute={() => setSavedRouteIds([])}
           onSelectMonument={(m) => setSelectedMonumentForModal(m)}
           onOpenGisMap={() => {
+            setActiveRouteForMap(null);
             setGisTargetCoords(null);
             setIsGisMapOpen(true);
           }}
@@ -306,8 +308,8 @@ export default function App() {
 
       {activeTab === 'support' && (
         <SupportScreen
-          onOpenFieldSurvey={() => setIsFieldSurveyModalOpen(true)}
           onOpenGisMap={() => {
+            setActiveRouteForMap(null);
             setGisTargetCoords(null);
             setIsGisMapOpen(true);
           }}
@@ -417,6 +419,7 @@ export default function App() {
         onToggleRoute={handleToggleRoute}
         isInRoute={selectedMonumentForModal ? savedRouteIds.includes(selectedMonumentForModal.id) : false}
         onLaunchGisLocation={(coords) => {
+          setActiveRouteForMap(null);
           setGisTargetCoords(coords);
           setIsGisMapOpen(true);
         }}
@@ -437,15 +440,6 @@ export default function App() {
         only3D={only3D}
         onChangeOnly3D={setOnly3D}
         onReset={handleResetFilters}
-      />
-
-      {/* Citizen GIS Field Survey Submission Modal */}
-      <FieldSurveyModal
-        isOpen={isFieldSurveyModalOpen}
-        onClose={() => setIsFieldSurveyModalOpen(false)}
-        onSubmitSurvey={(surveyData) => {
-          console.log('New field survey recorded:', surveyData);
-        }}
       />
     </div>
   );

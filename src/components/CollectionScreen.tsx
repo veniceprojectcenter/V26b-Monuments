@@ -102,6 +102,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
       const match =
         m.title.toLowerCase().includes(q) ||
         m.surveyCode.toLowerCase().includes(q) ||
+        (m.monumentCode || '').toLowerCase().includes(q) ||
         m.arcgisGlobalId.toLowerCase().includes(q) ||
         m.category.toLowerCase().includes(q) ||
         m.sestiere.toLowerCase().includes(q) ||
@@ -157,7 +158,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by artwork ID, region, field notes, or Survey123 GUID..."
+            placeholder="Search by monument code, artwork ID, region, field notes, or GUID..."
             aria-label="Search artworks in collection"
             className="w-full bg-[#f9fafb] hover:bg-[#f3f4f6] focus:bg-white text-base sm:text-sm text-[#111827] placeholder-[#6b7280] rounded-xl pl-10 pr-4 py-2.5 border border-[#e5e7eb] focus:outline-none focus:ring-2 focus:ring-[#b91c1c]/30 focus:border-[#b91c1c] transition"
           />
@@ -439,7 +440,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
                   <div className="p-4 flex-1 min-w-0 flex flex-col justify-between">
                     <div className="min-w-0">
                       <div className="text-[10px] font-bold text-[#b91c1c] uppercase tracking-wider truncate">
-                        {monument.regionDisplay} • {monument.surveyCode}
+                        {monument.regionDisplay} • {monument.monumentCode ? `${monument.monumentCode} • ${monument.surveyCode}` : monument.surveyCode}
                       </div>
                       <h3 className="font-display font-bold text-base text-[#111827] leading-snug mt-1 break-words">
                         {monument.title}

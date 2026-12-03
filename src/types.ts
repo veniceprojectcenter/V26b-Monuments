@@ -11,7 +11,9 @@ export type Sestiere =
   | 'Burano'
   | 'Torcello'
   | 'Mazzorbo'
-  | 'Lido';
+  | 'Lido'
+  | 'Pellestrina'
+  | 'Unassigned';
 
 export type MonumentCategory =
   | 'Statues'
@@ -34,6 +36,7 @@ export interface Monument {
   id: string;
   arcgisGlobalId: string;
   surveyCode: string; // e.g. "artwork_001"
+  monumentCode?: string | null; // Survey123 monument_code e.g. "CS393"
   title: string;
   artist: string | null;
   year: string | null;
@@ -81,7 +84,7 @@ export interface RegionalCollection {
   region: Sestiere;
   regionDisplay: string;
   rawRegion: string;
-  classification: 'Sestiere' | 'Island';
+  classification: 'Sestiere' | 'Island' | 'Unassigned';
   title: string;
   subtitle: string;
   description: string;

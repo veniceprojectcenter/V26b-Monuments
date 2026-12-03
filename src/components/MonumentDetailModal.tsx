@@ -247,10 +247,16 @@ export const MonumentDetailModal: React.FC<MonumentDetailModalProps> = ({
           {activeTab === 'overview' && (
             <>
               <div>
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#b91c1c] uppercase tracking-wider mb-1">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#b91c1c] uppercase tracking-wider mb-1">
                   <span>{monument.category}</span>
                   <span>•</span>
                   <span>{monument.regionDisplay}</span>
+                  {monument.monumentCode && (
+                    <>
+                      <span>•</span>
+                      <span>{monument.monumentCode}</span>
+                    </>
+                  )}
                   <span>•</span>
                   <span>{monument.surveyCode}</span>
                 </div>
@@ -360,14 +366,26 @@ export const MonumentDetailModal: React.FC<MonumentDetailModalProps> = ({
                     Survey123 Region
                   </span>
                   <span className="font-bold text-[#191c1e] text-xs">
-                    {monument.rawRegion}
-                    {monument.rawRegion !== monument.regionDisplay
-                      ? ` (${monument.regionDisplay})`
-                      : ''}
+                    {monument.rawRegion === 'Unassigned'
+                      ? 'Not recorded in Survey123'
+                      : `${monument.rawRegion}${
+                          monument.rawRegion !== monument.regionDisplay
+                            ? ` (${monument.regionDisplay})`
+                            : ''
+                        }`}
                   </span>
                 </div>
 
                 <div className="p-3 bg-[#eceef0] rounded-xl">
+                  <span className="text-[10px] text-[#76777d] uppercase font-bold block">
+                    Monument Code
+                  </span>
+                  <span className="font-mono font-bold text-[#191c1e] text-xs">
+                    {monument.monumentCode || 'Not recorded'}
+                  </span>
+                </div>
+
+                <div className="col-span-2 p-3 bg-[#eceef0] rounded-xl">
                   <span className="text-[10px] text-[#76777d] uppercase font-bold block">
                     Exact WGS84 Coordinates
                   </span>

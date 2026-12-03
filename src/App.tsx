@@ -15,7 +15,7 @@ import { SupportScreen } from './components/SupportScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 import { LensScreen } from './components/LensScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { MONUMENTS } from './data/monuments';
+import { MONUMENTS, FEATURED_MONUMENT_ID } from './data/monuments';
 import {
   ActiveTab,
   MonumentCategory,
@@ -96,7 +96,7 @@ export default function App() {
 
   // Featured artwork of the day from imported Venice Survey123 dataset
   const artworkOfTheDay =
-    MONUMENTS.find((m) => m.id === 'a92deb11-7c77-4d4c-8b6e-6142b9fa535d') || MONUMENTS[0];
+    MONUMENTS.find((m) => m.id === FEATURED_MONUMENT_ID) || MONUMENTS[0];
 
   const handleToggleRoute = (id: string) => {
     setSavedRouteIds((prev) =>

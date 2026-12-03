@@ -555,13 +555,13 @@ export const LensScreen: React.FC<LensScreenProps> = ({
           </div>
           <ul className="text-[11px] text-[#bec6e0] list-disc list-inside space-y-1 pl-1">
             <li>
-              <strong>Records Loaded:</strong> {DATASET_STATS.totalArtworks} artworks ({DATASET_STATS.statuesCount} Statues, {DATASET_STATS.reliefsCount} Reliefs, {DATASET_STATS.monumentsCount} Monument) across {DATASET_STATS.regionsCount} Venice sestieri &amp; islands.
+              <strong>Records Loaded:</strong> {DATASET_STATS.totalArtworks} artworks ({DATASET_STATS.statuesCount} Statues, {DATASET_STATS.reliefsCount} Reliefs, {DATASET_STATS.monumentsCount} {DATASET_STATS.monumentsCount === 1 ? 'Monument' : 'Monuments'}) across {DATASET_STATS.regionsCount} Venice regions &amp; islands.
             </li>
             <li>
-              <strong>Reference Photos:</strong> {DATASET_STATS.accessibleArchiveImagesCount} of {DATASET_STATS.manifestAttachmentsCount} manifest reference photos loaded on disk across all {DATASET_STATS.totalArtworks} artworks.
+              <strong>Reference Photos:</strong> {DATASET_STATS.accessibleArchiveImagesCount} of {DATASET_STATS.manifestAttachmentsCount} manifest reference photos loaded on disk covering {DATASET_STATS.artworksWithAccessibleImagesCount} of {DATASET_STATS.totalArtworks} artworks.
             </li>
             <li><strong>iPhone Formats Supported:</strong> Live Safari camera capture, native iPhone Camera app, JPEG, PNG screenshots, WebP, and HEIC/HEIF photos.</li>
-            <li><strong>Recorded Fields:</strong> GlobalID, coordinates, region, type, <code className="bg-white/10 px-1 rounded text-white font-mono">general_notes</code>, <code className="bg-white/10 px-1 rounded text-white font-mono">CreationDate</code>, <code className="bg-white/10 px-1 rounded text-white font-mono">Creator</code>.</li>
+            <li><strong>Recorded Fields:</strong> GlobalID, monument code, coordinates, region, type, <code className="bg-white/10 px-1 rounded text-white font-mono">general_notes</code>, <code className="bg-white/10 px-1 rounded text-white font-mono">CreationDate</code>, <code className="bg-white/10 px-1 rounded text-white font-mono">Creator</code>.</li>
             <li><strong>Null / Unrecorded Fields:</strong> Unrecorded <code className="bg-white/10 px-1 rounded text-white font-mono">artist</code> &amp; <code className="bg-white/10 px-1 rounded text-white font-mono">artworks_date</code> fields are displayed honestly without fabrication.</li>
           </ul>
         </div>
@@ -997,6 +997,7 @@ export const LensScreen: React.FC<LensScreenProps> = ({
                       {result.monument.category}
                     </span>
                     <span className="text-[10px] font-mono text-[#6b7280]">
+                      {result.monument.monumentCode ? `${result.monument.monumentCode} • ` : ''}
                       {result.monument.surveyCode} • {result.monument.creationDate.split(' ')[0]}
                     </span>
                   </div>

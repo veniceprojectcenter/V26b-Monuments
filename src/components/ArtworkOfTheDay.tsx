@@ -122,7 +122,7 @@ export const ArtworkOfTheDay: React.FC<ArtworkOfTheDayProps> = ({
           {/* Metadata Subheader */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold mb-2">
             <span className="text-[#b91c1c] uppercase tracking-wider">
-              {monument.category.toUpperCase()} • {monument.surveyCode.toUpperCase()} • {monument.locationName.toUpperCase()}
+              {monument.category.toUpperCase()} • {monument.monumentCode ? `${monument.monumentCode.toUpperCase()} • ` : ''}{monument.surveyCode.toUpperCase()} • {monument.locationName.toUpperCase()}
             </span>
             <span className="text-[#6b7280]">
               {monument.regionDisplay}{monument.distanceKm !== undefined ? ` • ${monument.distanceKm} km from center` : ''}

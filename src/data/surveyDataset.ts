@@ -1,8 +1,7 @@
 // Canonical ArcGIS Survey123 Multi-Region Venice Dataset
 // Wraps generated raw records from:
-// - artworks_4a797b48.json (402 records across Venice sestieri and lagoon islands)
-// - image_manifest_7c28216e.json (475 attachment mappings)
-// - lens_test_cases_c20d0df7.json (402 recognition test cases)
+// - artworks_4421841a.json (790 records across Venice sestieri and lagoon islands)
+// - image_manifest_b2d0193c.json (908 attachment mappings)
 
 import {
   EXISTING_ARCHIVE_IMAGE_URL_MAP,

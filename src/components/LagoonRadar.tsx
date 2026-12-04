@@ -51,9 +51,9 @@ export const LagoonRadar: React.FC<LagoonRadarProps> = ({
   return (
     <div className="px-4 sm:px-6 max-w-4xl mx-auto w-full mb-6">
       <div className="bg-[#eceef0] rounded-3xl p-4 sm:p-5 shadow-xs border border-[#e0e3e5] relative overflow-hidden">
-        {/* Lightweight Cartographic Dorsoduro Radar Grid (lightweight preview until the GIS Map is launched) */}
+        {/* Lightweight Cartographic Venice Lagoon Radar Grid (lightweight preview until the GIS Map is launched) */}
         <div className="relative w-full h-48 sm:h-56 bg-gradient-to-br from-[#0f172a] via-[#131b2e] to-[#1e293b] rounded-2xl overflow-hidden border border-[#c6c6cd]/40 shadow-inner">
-          {/* Subtle Dorsoduro Canal & Cartographic Grid Contours */}
+          {/* Subtle Lagoon Canal & Cartographic Grid Contours */}
           <svg
             viewBox="0 0 600 260"
             preserveAspectRatio="none"
@@ -194,7 +194,9 @@ export const LagoonRadar: React.FC<LagoonRadarProps> = ({
             <span className="w-2 h-2 rounded-full bg-[#ef4444] shrink-0"></span>
             <span className="truncate">
               {DATASET_STATS.statuesCount} statues, {DATASET_STATS.reliefsCount} reliefs &amp;{' '}
-              {DATASET_STATS.monumentsCount} monument across {DATASET_STATS.regionsCount} Venice regions
+              {DATASET_STATS.monumentsCount}{' '}
+              {DATASET_STATS.monumentsCount === 1 ? 'monument' : 'monuments'} across{' '}
+              {DATASET_STATS.regionsCount} Venice regions
             </span>
           </div>
 

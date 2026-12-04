@@ -1369,6 +1369,7 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
                 <div className="flex-1 min-w-0">
                   <div className="text-[10px] font-bold text-[#b91c1c] uppercase tracking-wider truncate">
                     {selectedMonument.regionDisplay} • {selectedMonument.category}
+                    {selectedMonument.monumentCode ? ` • ${selectedMonument.monumentCode}` : ''}
                   </div>
                   <h4 className="font-display font-bold text-sm text-[#191c1e] truncate leading-tight mt-0.5">
                     {selectedMonument.title}

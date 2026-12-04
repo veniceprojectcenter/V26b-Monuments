@@ -31,8 +31,8 @@ function buildTrailStops(monumentIds: string[]): {
     if (!curr) continue;
 
     let legDirectMeters = 0;
-    if (i > 0) {
-      const prev = MONUMENTS.find((m) => m.id === monumentIds[i - 1]);
+    if (stops.length > 0) {
+      const prev = MONUMENTS.find((m) => m.id === stops[stops.length - 1].monumentId);
       if (prev) {
         legDirectMeters = Math.max(0, calcDirectDistanceMeters(prev.coordinates, curr.coordinates));
         totalDirectMeters += legDirectMeters;
@@ -40,14 +40,15 @@ function buildTrailStops(monumentIds: string[]): {
     }
 
     const legMinutesEst = legDirectMeters > 0 ? Math.max(1, Math.round(legDirectMeters / 70)) : 0;
+    const codeLabel = curr.monumentCode ? `${curr.monumentCode} • ${curr.surveyCode}` : curr.surveyCode;
     stops.push({
       monumentId: curr.id,
       order: stops.length + 1,
       walkingTimeMinutes: legMinutesEst,
       walkingDistanceMeters: legDirectMeters,
       highlightNote: curr.generalNotes
-        ? `${curr.category} (${curr.surveyCode}) — Field note: "${curr.generalNotes}"`
-        : `${curr.category} recorded at ${curr.coordinates.formatted} (${curr.surveyCode}).`,
+        ? `${curr.category} (${codeLabel}) — Field note: "${curr.generalNotes}"`
+        : `${curr.category} recorded at ${curr.coordinates.formatted} (${codeLabel}).`,
       bridgesToCross: 0,
     });
   }
@@ -58,49 +59,60 @@ function buildTrailStops(monumentIds: string[]): {
   return { stops, totalKm, estimatedMinutes };
 }
 
-// Western Dorsoduro cluster (longitudes ~12.3206 to ~12.3223)
+function pickTrailCover(monumentIds: string[]): string {
+  const matched = monumentIds
+    .map((id) => MONUMENTS.find((m) => m.id === id))
+    .filter((m): m is NonNullable<typeof m> => Boolean(m));
+  return (
+    matched.find((m) => m.hasAccessibleImage)?.imageUrl ||
+    matched[0]?.imageUrl ||
+    MONUMENTS[0]?.imageUrl ||
+    ''
+  );
+}
+
+// Western Dorsoduro cluster (longitudes ~12.3158 to ~12.3215)
 const westernIds = [
-  '5def2281-7b8d-4524-995a-d9e604ade96b', // Statue
-  '3d26ef79-601d-44ee-934d-0c5a2ae6aa3d', // Relief
-  '1b350784-6e65-40e8-9de7-c71fb61b4582', // Relief
-  '0983980f-fe3c-4d03-8c0e-54222f6a06a4', // Relief
-  '92d275d8-5125-4f64-8977-bb560027a30a', // Statue
-  '9149a57b-278a-4348-a62f-1618ac4a7771', // Statue
-  '4de68c62-dcea-4a36-bb95-65dcb84e7a84', // Statue
-  '771db429-5265-4f8b-ba1b-2152e49f2b8f', // Relief ("There are 8 on this wall")
+  'fdf6d2ca-404c-4495-b106-78f5b74cf264', // DD187 Relief
+  '77ab94b1-62a5-4f90-a860-e8f45cae4bd4', // DD188 Relief
+  '02ec60c9-b6c3-406d-8f67-9494d9ea0c33', // DD207 Relief
+  'd5799c9e-ef48-49fd-9f4a-92952e26d5b6', // DD209 Relief
+  '9ef098d3-7154-4e47-8db5-e249c21617d9', // DD212 Relief
+  '77a3e50b-9245-4f7c-8ff0-b4ebd72608c3', // DD226 Statue
+  '5def2281-7b8d-4524-995a-d9e604ade96b', // DD175 Relief
+  '9149a57b-278a-4348-a62f-1618ac4a7771', // DD241 Statue
 ];
 
-// Central Dorsoduro loop (longitudes ~12.3219 to ~12.3239)
+// Central Dorsoduro loop (longitudes ~12.3215 to ~12.3256)
 const centralIds = [
-  '8e4de8a6-c504-4a70-aab6-66ac086c8f36', // Relief
-  'a92deb11-7c77-4d4c-8b6e-6142b9fa535d', // Statue ("1 statue 2 reliefs")
-  'a73e0578-d0f6-4300-a5cc-047dfe8b3f49', // Relief
-  '3971e738-0d4b-4519-ab09-9a289ed32b11', // Relief
-  '3bcff81f-b529-4252-9aed-70761d5e57dc', // Statue
-  '9022d815-e7ac-42d6-a590-c8c6336bdf02', // Relief ("multiple on wall")
-  '04052a64-5feb-4dbc-a78f-b3e0be637ef9', // Statue
-  '54372240-3c26-49bd-b2e6-7440e1a290c7', // Relief
-  '9ffda6e2-0b0c-4c47-944c-918ae361d6f4', // Relief
+  '15f0e12b-9d45-4347-8575-8429c503ad04', // DD335 Statue
+  'c5dc11bf-762e-4a24-b17c-1764a8705e6a', // DD302 Relief
+  '4c785d10-3f20-4e58-b587-0b7b4602d5f1', // DD330 Statue
+  '9ffda6e2-0b0c-4c47-944c-918ae361d6f4', // DD303 Relief
+  'd31f22a9-77fc-4ff2-8927-e07159a2173b', // DD326 Statue
+  'ad816acc-d136-436b-89d0-ee096b501d1f', // DD325 Relief
+  '79caf5f1-4674-499e-ac3d-a149e8fb9bc8', // DD318 Relief
+  'fe9749ee-6288-4f8c-be32-4baf9dd1d3eb', // DD349 Relief
+  'fab0e713-0633-4c0c-99a1-634c4c512886', // DD135 Relief
 ];
 
-// Eastern Dorsoduro cluster (longitudes ~12.3246 to ~12.3267)
+// Eastern Dorsoduro cluster (longitudes ~12.3256 to ~12.3338)
 const easternIds = [
-  '0c471cfc-8fc5-466f-b5d1-163f66f0bd26', // Relief
-  '5142cdba-bef2-4a58-a6a7-63cc327d64f1', // Relief
-  'baff92f1-e03f-4e8f-bcf2-7ad1b85cf051', // Relief
-  '939ae128-ed80-48d9-8620-9bbc8b8b842e', // Relief ("2 in 1")
-  '0b6a8108-e065-4cde-84b0-1bc3120aff1c', // Relief ("multiple statues/ reliefs on wall")
-  '5a560534-bec1-4cb0-a698-aef1a1d89050', // Statue
-  'e15f389c-7ba1-4ca6-b3b9-871fe0543856', // Relief
-  'b14ecfeb-d105-42e6-8e03-1ce2865ad80a', // Relief ("multiple on building")
+  '939ae128-ed80-48d9-8620-9bbc8b8b842e', // DD137 Relief ("2 in 1")
+  'e15f389c-7ba1-4ca6-b3b9-871fe0543856', // DD117 Relief ("Tons of patere on building too")
+  'f1db57d7-3d19-4fa1-a34a-da7f905bc755', // DD291 Relief
+  'b52ca5d9-7a70-4e4a-8ab7-c8f3478adb65', // DD273 Relief
+  'bcb82eea-2d12-4e82-a9b7-888d1d2125f5', // DD087 Statue
+  '7e6d614e-91a8-4bb1-85bc-32d95a42a9ff', // DD012 Relief
+  '79d32ea7-76d2-495f-9c3b-4b6886ba96e6', // DD008 Relief
 ];
 
 // Central San Marco walkable cluster
 const sanMarcoIds = [
   '694130ce-440f-4f9e-9a70-fd2fcba7862f',
-  '873a1f1a-9e0b-46b5-b8c4-53ec2ff8e476',
+  'b589a786-d1f4-4528-98c2-8294dfd0f4bf',
   '79afe4c1-71b5-4abc-80cf-983377911345',
-  '23c6e7c5-1d24-46dd-9aea-fb79f6511403',
+  'cf2ea4d7-bab6-4742-bb07-bff6d809e0c8',
   '7d8a7202-89bc-4199-81dd-80870d29e688',
   'e7b521a9-7652-456d-8bf6-fbe13671276c',
   '62af9f24-c25d-493b-b870-1ff20a343bd8',
@@ -145,8 +157,8 @@ export const CURATED_TRAILS: CuratedTrail[] = [
     distanceKm: centralMetrics.totalKm,
     estimatedMinutes: centralMetrics.estimatedMinutes,
     stopsCount: centralMetrics.stops.length,
-    imageUrl: MONUMENTS.find((m) => m.id === '3bcff81f-b529-4252-9aed-70761d5e57dc')?.imageUrl || MONUMENTS[0].imageUrl,
-    featuredBadge: 'Dorsoduro Dataset',
+    imageUrl: pickTrailCover(centralIds),
+    featuredBadge: 'Dorsoduro',
     tags: ['Dorsoduro', 'Statues & Reliefs', 'Survey123'],
     sestieriCovered: ['Dorsoduro'],
     vaporettoAccessStop: 'San Basilio / Zattere (Dorsoduro)',
@@ -161,7 +173,7 @@ export const CURATED_TRAILS: CuratedTrail[] = [
     distanceKm: westernMetrics.totalKm,
     estimatedMinutes: westernMetrics.estimatedMinutes,
     stopsCount: westernMetrics.stops.length,
-    imageUrl: MONUMENTS.find((m) => m.id === '92d275d8-5125-4f64-8977-bb560027a30a')?.imageUrl || MONUMENTS[0].imageUrl,
+    imageUrl: pickTrailCover(westernIds),
     tags: ['Dorsoduro', 'Statues', 'Reliefs'],
     sestieriCovered: ['Dorsoduro'],
     vaporettoAccessStop: 'San Basilio (Dorsoduro)',
@@ -172,11 +184,11 @@ export const CURATED_TRAILS: CuratedTrail[] = [
     number: 'TRAIL 03',
     title: 'Eastern Dorsoduro Reliefs',
     description:
-      'Explore 8 Survey123 sites in eastern Dorsoduro, including multi-relief facades noted in the field.',
+      'Explore 7 Survey123 sites in eastern Dorsoduro, including multi-relief facades noted in the field.',
     distanceKm: easternMetrics.totalKm,
     estimatedMinutes: easternMetrics.estimatedMinutes,
     stopsCount: easternMetrics.stops.length,
-    imageUrl: MONUMENTS.find((m) => m.id === 'baff92f1-e03f-4e8f-bcf2-7ad1b85cf051')?.imageUrl || MONUMENTS[0].imageUrl,
+    imageUrl: pickTrailCover(easternIds),
     tags: ['Dorsoduro', 'Reliefs', 'Field Notes'],
     sestieriCovered: ['Dorsoduro'],
     vaporettoAccessStop: 'Zattere (Dorsoduro)',
@@ -191,7 +203,7 @@ export const CURATED_TRAILS: CuratedTrail[] = [
     distanceKm: sanMarcoMetrics.totalKm,
     estimatedMinutes: sanMarcoMetrics.estimatedMinutes,
     stopsCount: sanMarcoMetrics.stops.length,
-    imageUrl: MONUMENTS.find((m) => m.id === sanMarcoIds[0])?.imageUrl || '',
+    imageUrl: pickTrailCover(sanMarcoIds),
     featuredBadge: 'San Marco',
     tags: ['San Marco', 'Statues & Reliefs', 'Survey123'],
     sestieriCovered: ['San Marco'],
@@ -207,7 +219,7 @@ export const CURATED_TRAILS: CuratedTrail[] = [
     distanceKm: sanPoloMetrics.totalKm,
     estimatedMinutes: sanPoloMetrics.estimatedMinutes,
     stopsCount: sanPoloMetrics.stops.length,
-    imageUrl: MONUMENTS.find((m) => m.id === sanPoloIds[0])?.imageUrl || '',
+    imageUrl: pickTrailCover(sanPoloIds),
     featuredBadge: 'San Polo',
     tags: ['San Polo', 'Statues & Reliefs', 'Survey123'],
     sestieriCovered: ['San Polo'],
@@ -223,7 +235,7 @@ export const CURATED_TRAILS: CuratedTrail[] = [
     distanceKm: giudeccaMetrics.totalKm,
     estimatedMinutes: giudeccaMetrics.estimatedMinutes,
     stopsCount: giudeccaMetrics.stops.length,
-    imageUrl: MONUMENTS.find((m) => m.id === giudeccaIds[0])?.imageUrl || '',
+    imageUrl: pickTrailCover(giudeccaIds),
     featuredBadge: 'Giudecca Island',
     tags: ['Giudecca', 'Reliefs', 'Survey123'],
     sestieriCovered: ['Guidecca'],

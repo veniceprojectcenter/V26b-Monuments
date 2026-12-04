@@ -29,11 +29,19 @@ const cliPortRaw =
     ? eqPortArg.slice('--port='.length)
     : undefined;
 const cliPort = cliPortRaw ? parseInt(cliPortRaw, 10) : undefined;
+const isProduction = process.env.NODE_ENV === 'production';
+const envPort = process.env.PORT ? parseInt(process.env.PORT, 10) : undefined;
+const nginxPort = process.env.NGINX_PORT ? parseInt(process.env.NGINX_PORT, 10) : 8080;
+const defaultAppPort = process.env.DEFAULT_APP_PORT ? parseInt(process.env.DEFAULT_APP_PORT, 10) : 3000;
 const PORT =
   cliPort && Number.isFinite(cliPort)
     ? cliPort
-    : process.env.PORT
-    ? parseInt(process.env.PORT, 10)
+    : isProduction && envPort && Number.isFinite(envPort)
+    ? envPort
+    : envPort && Number.isFinite(envPort) && envPort !== nginxPort
+    ? envPort
+    : Number.isFinite(defaultAppPort)
+    ? defaultAppPort
     : 3000;
 
 app.use(express.json({ limit: '25mb' }));
@@ -127,7 +135,15 @@ interface IndexedReferenceImage {
   imageUrl: string;
   filePath: string;
   sha256: string;
-  base64: string;
+}
+
+function readReferenceBase64(ref: IndexedReferenceImage): string | null {
+  try {
+    return fs.readFileSync(ref.filePath).toString('base64');
+  } catch (err) {
+    console.warn(`Unable to read reference image ${ref.filePath}:`, err);
+    return null;
+  }
 }
 
 const REFERENCE_IMAGES: IndexedReferenceImage[] = [];
@@ -147,6 +163,10 @@ function countFilesInDir(dirPath: string): number {
   }
 }
 
+const MANIFEST_BY_IMAGE_PATH = new Map<string, (typeof RAW_IMAGE_MANIFEST)[number]>(
+  RAW_IMAGE_MANIFEST.map((entry) => [entry.imagePath.replace(/^\/+/, ''), entry])
+);
+
 function resolveLogicalImageOnDisk(logicalPath: string): { filePath: string; imageUrl: string } | null {
   const cleanRel = logicalPath.replace(/^\/+/, '');
   if (!cleanRel) return null;
@@ -162,7 +182,20 @@ function resolveLogicalImageOnDisk(logicalPath: string): { filePath: string; ima
     return { filePath: distDirect, imageUrl: `/${cleanRel}` };
   }
 
-  // 2. Verified existing archive mapping via (arcgisGlobalId + originalFilename)
+  // 2. Manifest originalFilename in /public/images/ or /dist/images/ (when Survey123 attachments are supplied directly)
+  const manifestEntry = MANIFEST_BY_IMAGE_PATH.get(cleanRel);
+  if (manifestEntry?.originalFilename) {
+    const publicOrig = path.resolve(ROOT_DIR, 'public', 'images', manifestEntry.originalFilename);
+    if (fs.existsSync(publicOrig) && fs.statSync(publicOrig).isFile()) {
+      return { filePath: publicOrig, imageUrl: `/images/${manifestEntry.originalFilename}` };
+    }
+    const distOrig = path.resolve(ROOT_DIR, 'dist', 'images', manifestEntry.originalFilename);
+    if (fs.existsSync(distOrig) && fs.statSync(distOrig).isFile()) {
+      return { filePath: distOrig, imageUrl: `/images/${manifestEntry.originalFilename}` };
+    }
+  }
+
+  // 3. Verified existing archive mapping via (arcgisGlobalId + originalFilename)
   const mappedArchiveUrl = DATASET_IMAGE_URL_MAP[cleanRel];
   if (mappedArchiveUrl) {
     const archiveRel = mappedArchiveUrl.replace(/^\/+/, '');
@@ -207,14 +240,12 @@ function ensureSurveyReferenceImagesIndexed() {
       try {
         const buffer = fs.readFileSync(resolved.filePath);
         const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
-        const base64 = buffer.toString('base64');
         const entry: IndexedReferenceImage = {
           monument,
           logicalPath,
           imageUrl: resolved.imageUrl,
           filePath: resolved.filePath,
           sha256,
-          base64,
         };
         REFERENCE_IMAGES.push(entry);
         HASH_TO_REFERENCE.set(sha256, entry);
@@ -291,7 +322,7 @@ async function selectCandidateReferences(
     };
   }
 
-  // Scalable Stage 1: Analyze query image & rank across the 402-artwork indexed dataset
+  // Scalable Stage 1: Analyze query image & rank across the full indexed Venice dataset
   let detectedCategoryHint = 'Unknown';
   let queryDescription = '';
   let isVenetianArtworkQuery = true;
@@ -393,7 +424,7 @@ async function selectCandidateReferences(
   };
 }
 
-// Google Lens style visual recognition endpoint supporting all 402 Venice Survey123 artworks
+// Google Lens style visual recognition endpoint supporting the full Venice Survey123 catalog
 app.post('/api/lens/recognize', async (req, res) => {
   try {
     ensureSurveyReferenceImagesIndexed();
@@ -484,7 +515,7 @@ app.post('/api/lens/recognize', async (req, res) => {
         success: true,
         matched: false,
         message:
-          'Reference photographs have not yet been supplied for visual comparison against the 402-artwork catalog. You can log this artifact via the CITIZEN GIS SURVEY.',
+          `Reference photographs have not yet been supplied for visual comparison against the ${MONUMENTS.length}-artwork catalog. You can log this artifact via the CITIZEN GIS SURVEY.`,
       });
     }
 
@@ -543,14 +574,16 @@ CRITICAL RULES:
     }
 
     for (const ref of shortlist.candidates) {
+      const refBase64 = readReferenceBase64(ref);
+      if (!refBase64) continue;
       const m = ref.monument;
       parts.push({
-        text: `[REF_ARTWORK id="${m.id}" code="${m.surveyCode}" region="${m.rawRegion}" type="${m.category}" coords="${m.coordinates.lat.toFixed(5)},${m.coordinates.lng.toFixed(5)}" notes="${m.generalNotes || 'None'}"]`,
+        text: `[REF_ARTWORK id="${m.id}" code="${m.monumentCode || m.surveyCode}" region="${m.rawRegion}" type="${m.category}" coords="${m.coordinates.lat.toFixed(5)},${m.coordinates.lng.toFixed(5)}" notes="${m.generalNotes || 'None'}"]`,
       });
       parts.push({
         inlineData: {
           mimeType: 'image/jpeg',
-          data: ref.base64,
+          data: refBase64,
         },
       });
     }
@@ -654,7 +687,9 @@ CRITICAL RULES:
 });
 
 async function start() {
-  if (process.env.NODE_ENV === 'production') {
+  let viteServer: { close: () => Promise<void> } | null = null;
+
+  if (isProduction) {
     const distDir = path.resolve(ROOT_DIR, 'dist');
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {
@@ -665,17 +700,36 @@ async function start() {
     const disableHmr = process.env.DISABLE_HMR === 'true';
     const vite = await createViteServer({
       server: {
-        middlewareMode: true,
-        hmr: disableHmr ? false : { server: httpServer },
-        ...(disableHmr ? { watch: null } : {}),
+        middlewareMode: disableHmr ? true : { server: httpServer },
+        ...(disableHmr ? { hmr: false, ws: false, watch: null } : {}),
       },
       appType: 'spa',
     });
+    viteServer = vite;
     app.use(vite.middlewares);
   }
 
-  httpServer.on('error', (err) => {
+  let shuttingDown = false;
+  const shutdown = async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    const forceTimer = setTimeout(() => process.exit(0), 2000);
+    forceTimer.unref();
+    try {
+      await viteServer?.close();
+    } catch {
+      // Ignore vite close errors on shutdown
+    }
+    httpServer.close(() => process.exit(0));
+  };
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
+
+  httpServer.on('error', (err: NodeJS.ErrnoException) => {
     console.error('PreserVenice server error:', err);
+    if (err.code === 'EADDRINUSE' || err.code === 'EACCES') {
+      process.exit(1);
+    }
   });
 
   httpServer.listen(PORT, '0.0.0.0', () => {

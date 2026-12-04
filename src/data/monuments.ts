@@ -48,16 +48,21 @@ const PREFERRED_REGION_ORDER = [
   'Torcello',
   'Mazzorbo',
   'Lido',
+  'Pellestrina',
+  'Unassigned',
 ];
 
 export function getRegionDisplayName(rawRegion: string): string {
   const trimmed = (rawRegion || '').trim();
+  if (!trimmed || trimmed.toLowerCase() === 'unassigned') return 'Region Unassigned';
   if (trimmed.toLowerCase() === 'guidecca') return 'Giudecca';
-  return trimmed || 'Venice';
+  return trimmed;
 }
 
-export function getRegionClassification(rawRegion: string): 'Sestiere' | 'Island' {
-  const display = getRegionDisplayName(rawRegion);
+export function getRegionClassification(rawRegion: string): 'Sestiere' | 'Island' | 'Unassigned' {
+  const trimmed = (rawRegion || '').trim();
+  if (!trimmed || trimmed.toLowerCase() === 'unassigned') return 'Unassigned';
+  const display = getRegionDisplayName(trimmed);
   return SESTIERI_SET.has(display) ? 'Sestiere' : 'Island';
 }
 
@@ -96,17 +101,23 @@ for (const entry of RAW_IMAGE_MANIFEST) {
   manifestByGlobalId.set(entry.arcgisGlobalId, list);
 }
 
+export const FEATURED_MONUMENT_ID = '74ce24a5-507a-41b5-81ed-6bbadfb461ae';
+
 export const MONUMENTS: Monument[] = RAW_SURVEY_ARTWORKS.map((raw, index) => {
   const surveyNumber = getSurveyNumberFromPrimary(raw.primaryImage, index);
   const surveyCode = `artwork_${surveyNumber}`;
+  const monumentCode = raw.properties.monument_code?.trim() || null;
   const artworkType = raw.properties.what_type_of_artwork_are_you_lo;
   const singularType =
     artworkType === 'Statues' ? 'Statue' : artworkType === 'Reliefs' ? 'Relief' : 'Monument';
   const manifestEntries = manifestByGlobalId.get(raw.arcgisGlobalId) || [];
 
-  const rawRegion = (raw.properties.region || 'Dorsoduro').trim();
+  const rawRegion = raw.properties.region ? raw.properties.region.trim() : 'Unassigned';
   const regionDisplay = getRegionDisplayName(rawRegion);
   const sestiere = rawRegion as Sestiere;
+  const titleRegionPrefix = rawRegion === 'Unassigned' ? 'Venice' : regionDisplay;
+  const locationName =
+    rawRegion === 'Unassigned' ? 'Venice (Region Unrecorded)' : `${regionDisplay}, Venice`;
 
   const resolvedGallery = raw.images.map(resolveDatasetImageUrl).filter(Boolean);
   const resolvedPrimary = resolveDatasetImageUrl(raw.primaryImage) || resolvedGallery[0] || '';
@@ -122,7 +133,8 @@ export const MONUMENTS: Monument[] = RAW_SURVEY_ARTWORKS.map((raw, index) => {
     id: raw.id,
     arcgisGlobalId: raw.arcgisGlobalId,
     surveyCode,
-    title: `${regionDisplay} ${singularType} #${surveyNumber}`,
+    monumentCode,
+    title: `${titleRegionPrefix} ${singularType} #${surveyNumber}`,
     artist: raw.properties.artist,
     year: raw.properties.artworks_date,
     era: null,
@@ -131,7 +143,7 @@ export const MONUMENTS: Monument[] = RAW_SURVEY_ARTWORKS.map((raw, index) => {
     sestiere,
     rawRegion,
     regionDisplay,
-    locationName: `${regionDisplay}, Venice`,
+    locationName,
     coordinates: {
       lat: raw.latitude,
       lng: raw.longitude,
@@ -146,7 +158,7 @@ export const MONUMENTS: Monument[] = RAW_SURVEY_ARTWORKS.map((raw, index) => {
     material: null,
     description: generalNotes
       ? `Survey123 Field Note: "${generalNotes}"`
-      : `Surveyed in ${regionDisplay}, Venice via ArcGIS Survey123 (${artworkType}).`,
+      : `Surveyed in ${locationName} via ArcGIS Survey123 (${artworkType}).`,
     generalNotes,
     historicalContext: null,
     imageUrl: resolvedPrimary,
@@ -164,7 +176,7 @@ export const MONUMENTS: Monument[] = RAW_SURVEY_ARTWORKS.map((raw, index) => {
     conditionReport: {
       gisCatalogId: raw.arcgisGlobalId,
     },
-    isFeatured: raw.id === 'a92deb11-7c77-4d4c-8b6e-6142b9fa535d',
+    isFeatured: raw.id === FEATURED_MONUMENT_ID,
   };
 });
 
@@ -188,7 +200,7 @@ const sortedRawRegions = Array.from(monumentsByRawRegion.keys()).sort((a, b) => 
 export interface AvailableRegionSummary {
   rawRegion: Sestiere;
   displayName: string;
-  classification: 'Sestiere' | 'Island';
+  classification: 'Sestiere' | 'Island' | 'Unassigned';
   count: number;
   statuesCount: number;
   reliefsCount: number;
@@ -229,10 +241,21 @@ function formatBreakdownTag(list: Monument[]): string {
 export const REGIONAL_COLLECTIONS: RegionalCollection[] = AVAILABLE_REGIONS.map((reg) => {
   const artworks = monumentsByRawRegion.get(reg.rawRegion) || [];
   const breakdown = formatBreakdownTag(artworks);
-  const coverMonument =
-    artworks.find((m) => m.hasAccessibleImage) || artworks[0];
+  const coverMonument = artworks.find((m) => m.hasAccessibleImage) || artworks[0];
   const rawNoteSuffix =
-    reg.rawRegion !== reg.displayName ? ` (Survey123 region: ${reg.rawRegion})` : '';
+    reg.rawRegion !== reg.displayName && reg.rawRegion !== 'Unassigned'
+      ? ` (Survey123 region: ${reg.rawRegion})`
+      : '';
+
+  const description =
+    reg.rawRegion === 'Unassigned'
+      ? `ArcGIS Survey123 records for ${artworks.length} public artworks (${breakdown}) across Venice without a recorded sestiere or island classification.`
+      : `ArcGIS Survey123 collection documenting ${artworks.length} public artworks (${breakdown}) georeferenced across ${reg.displayName}, Venice${rawNoteSuffix}.`;
+
+  const subtitle =
+    reg.rawRegion === 'Unassigned'
+      ? `Region Unrecorded • Survey123`
+      : `${reg.displayName} ${reg.classification} • Survey123`;
 
   return {
     id: getRegionCollectionId(reg.rawRegion),
@@ -241,11 +264,13 @@ export const REGIONAL_COLLECTIONS: RegionalCollection[] = AVAILABLE_REGIONS.map(
     rawRegion: reg.rawRegion,
     classification: reg.classification,
     title: `${reg.displayName} Collection`,
-    subtitle: `${reg.displayName} ${reg.classification} • Survey123`,
-    description: `ArcGIS Survey123 collection documenting ${artworks.length} public artworks (${breakdown}) georeferenced across ${reg.displayName}, Venice${rawNoteSuffix}.`,
+    subtitle,
+    description,
     imageUrl: coverMonument?.imageUrl || '',
     tags: [
-      reg.rawRegion === reg.displayName ? reg.displayName : `${reg.displayName} (${reg.rawRegion})`,
+      reg.rawRegion === reg.displayName || reg.rawRegion === 'Unassigned'
+        ? reg.displayName
+        : `${reg.displayName} (${reg.rawRegion})`,
       breakdown,
     ],
     artworks,
@@ -272,7 +297,7 @@ export const REGION_MAP_VIEWPORTS: MapRegionViewport[] = [
     id: getRegionCollectionId(reg.rawRegion),
     name: `${reg.displayName} (${reg.count})`,
     coords: reg.center,
-    zoom: reg.count >= 50 ? 16 : 16,
+    zoom: reg.rawRegion === 'Pellestrina' || reg.rawRegion === 'Lido' ? 13 : 16,
     rawRegion: reg.rawRegion,
   })),
 ];
@@ -280,14 +305,17 @@ export const REGION_MAP_VIEWPORTS: MapRegionViewport[] = [
 export const DATASET_STATS = {
   totalArtworks: MONUMENTS.length,
   regionsCount: AVAILABLE_REGIONS.length,
+  namedRegionsCount: AVAILABLE_REGIONS.filter((r) => r.rawRegion !== 'Unassigned').length,
   statuesCount: MONUMENTS.filter((m) => m.category === 'Statues').length,
   reliefsCount: MONUMENTS.filter((m) => m.category === 'Reliefs').length,
   monumentsCount: MONUMENTS.filter((m) => m.category === 'Monuments').length,
   withNotesCount: MONUMENTS.filter((m) => Boolean(m.generalNotes)).length,
   multiPhotoCount: MONUMENTS.filter((m) => m.galleryImages.length > 1).length,
   with3DModelCount: MONUMENTS.filter((m) => m.has3DModel).length,
+  withMonumentCodeCount: MONUMENTS.filter((m) => Boolean(m.monumentCode)).length,
   manifestAttachmentsCount: RAW_IMAGE_MANIFEST.length,
   accessibleArchiveImagesCount: Object.keys(EXISTING_ARCHIVE_IMAGE_URL_MAP).length,
+  artworksWithAccessibleImagesCount: MONUMENTS.filter((m) => m.hasAccessibleImage).length,
 };
 
 // Bounding box for Venice Lagoon radar projection
@@ -315,7 +343,8 @@ function toRadarNode(monument: Monument, idSuffix: string): GISNode {
 }
 
 // Representative spatially distributed radar nodes anchored across available Venice regions
-export const RADAR_NODES: GISNode[] = AVAILABLE_REGIONS.slice(0, 8)
+export const RADAR_NODES: GISNode[] = AVAILABLE_REGIONS.filter((reg) => reg.rawRegion !== 'Unassigned')
+  .slice(0, 8)
   .map((reg) => MONUMENTS.find((m) => m.rawRegion === reg.rawRegion))
   .filter((m): m is Monument => Boolean(m))
   .map((m) => toRadarNode(m, `radar-${m.surveyCode}`));
@@ -325,7 +354,7 @@ const monumentsById = new Map<string, Monument>(MONUMENTS.map((m) => [m.id, m]))
 // All imported Lens recognition test cases across Venice regions
 export const LENS_TEST_CASES: LensTestCase[] = RAW_LENS_TEST_CASES.map((tc, idx) => {
   const monument = monumentsById.get(tc.expectedArtworkId);
-  const region = (monument?.sestiere || 'Dorsoduro') as Sestiere;
+  const region = (monument?.sestiere || 'Unassigned') as Sestiere;
   const regionDisplay = monument?.regionDisplay || getRegionDisplayName(region);
   const cat: MonumentCategory = monument?.category || 'Reliefs';
   return {

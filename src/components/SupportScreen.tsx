@@ -70,7 +70,7 @@ export const SupportScreen: React.FC<SupportScreenProps> = ({
         <div className="flex items-center gap-2 mb-2">
           <Camera className="w-4 h-4 text-[#ef4444]" />
           <span className="text-[10px] font-bold tracking-wider uppercase text-red-300">
-            CITIZEN GIS SURVEY
+            CITIZEN SURVEY
           </span>
         </div>
 
@@ -78,7 +78,7 @@ export const SupportScreen: React.FC<SupportScreenProps> = ({
           Spot an Uncataloged Statue, Relief, or Monument in Venice?
         </h3>
         <p className="text-xs sm:text-sm text-gray-300 mt-1 leading-relaxed">
-          Record up-to-date information directly via our ArcGIS Survey123 citizen survey: upload an image, capture GPS location, select artwork type (statue, relief, or monument), and submit field notes.
+          Record up-to-date information directly via our citizen survey: upload an image, capture GPS location, select artwork type (statue, relief, or monument), and submit field notes.
         </p>
 
         <a
@@ -88,12 +88,12 @@ export const SupportScreen: React.FC<SupportScreenProps> = ({
           className="mt-4 w-full min-h-[44px] bg-[#b91c1c] hover:bg-[#991b1b] text-white py-3 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition active:scale-[0.98] shadow-sm"
         >
           <Camera className="w-4 h-4 shrink-0" />
-          <span>Open Citizen GIS Survey (Survey123)</span>
+          <span>Open Citizen Survey (Survey123)</span>
           <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-90" />
         </a>
       </div>
 
-      {/* 2. Collection Donation Boxes (Between CITIZEN GIS SURVEY and UNESCO) */}
+      {/* 2. Collection Donation Boxes (Between CITIZEN SURVEY and UNESCO) */}
       <div className="space-y-3 mb-6">
         {pledgeSuccess && (
           <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 font-bold flex items-center gap-2 animate-in fade-in">

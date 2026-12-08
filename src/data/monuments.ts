@@ -107,6 +107,7 @@ export const MONUMENTS: Monument[] = RAW_SURVEY_ARTWORKS.map((raw, index) => {
   const surveyNumber = getSurveyNumberFromPrimary(raw.primaryImage, index);
   const surveyCode = `artwork_${surveyNumber}`;
   const monumentCode = raw.properties.monument_code?.trim() || null;
+  const displayNumber = monumentCode || surveyNumber;
   const artworkType = raw.properties.what_type_of_artwork_are_you_lo;
   const singularType =
     artworkType === 'Statues' ? 'Statue' : artworkType === 'Reliefs' ? 'Relief' : 'Monument';
@@ -134,7 +135,7 @@ export const MONUMENTS: Monument[] = RAW_SURVEY_ARTWORKS.map((raw, index) => {
     arcgisGlobalId: raw.arcgisGlobalId,
     surveyCode,
     monumentCode,
-    title: `${titleRegionPrefix} ${singularType} #${surveyNumber}`,
+    title: `${titleRegionPrefix} ${singularType} #${displayNumber}`,
     artist: raw.properties.artist,
     year: raw.properties.artworks_date,
     era: null,
@@ -157,8 +158,8 @@ export const MONUMENTS: Monument[] = RAW_SURVEY_ARTWORKS.map((raw, index) => {
     ),
     material: null,
     description: generalNotes
-      ? `Survey123 Field Note: "${generalNotes}"`
-      : `Surveyed in ${locationName} via ArcGIS Survey123 (${artworkType}).`,
+      ? `Field Note: "${generalNotes}"`
+      : `Documented in ${locationName} (${artworkType}).`,
     generalNotes,
     historicalContext: null,
     imageUrl: resolvedPrimary,
@@ -244,18 +245,18 @@ export const REGIONAL_COLLECTIONS: RegionalCollection[] = AVAILABLE_REGIONS.map(
   const coverMonument = artworks.find((m) => m.hasAccessibleImage) || artworks[0];
   const rawNoteSuffix =
     reg.rawRegion !== reg.displayName && reg.rawRegion !== 'Unassigned'
-      ? ` (Survey123 region: ${reg.rawRegion})`
+      ? ` (recorded region: ${reg.rawRegion})`
       : '';
 
   const description =
     reg.rawRegion === 'Unassigned'
-      ? `ArcGIS Survey123 records for ${artworks.length} public artworks (${breakdown}) across Venice without a recorded sestiere or island classification.`
-      : `ArcGIS Survey123 collection documenting ${artworks.length} public artworks (${breakdown}) georeferenced across ${reg.displayName}, Venice${rawNoteSuffix}.`;
+      ? `Catalog records for ${artworks.length} public artworks (${breakdown}) across Venice without a recorded sestiere or island classification.`
+      : `Heritage collection documenting ${artworks.length} public artworks (${breakdown}) georeferenced across ${reg.displayName}, Venice${rawNoteSuffix}.`;
 
   const subtitle =
     reg.rawRegion === 'Unassigned'
-      ? `Region Unrecorded • Survey123`
-      : `${reg.displayName} ${reg.classification} • Survey123`;
+      ? `Region Unrecorded • Catalog`
+      : `${reg.displayName} ${reg.classification} • Collection`;
 
   return {
     id: getRegionCollectionId(reg.rawRegion),

@@ -38,7 +38,7 @@ export const QuickNavigation: React.FC<QuickNavigationProps> = ({
               Venice Statues
             </div>
             <div className="text-xs text-[#6b7280] mt-0.5">
-              {DATASET_STATS.statuesCount} Survey123 Works
+              {DATASET_STATS.statuesCount} Cataloged Works
             </div>
           </div>
         </button>
@@ -57,7 +57,7 @@ export const QuickNavigation: React.FC<QuickNavigationProps> = ({
               Stone Bas-Reliefs
             </div>
             <div className="text-xs text-[#6b7280] mt-0.5">
-              {DATASET_STATS.reliefsCount} Survey123 Works
+              {DATASET_STATS.reliefsCount} Cataloged Works
             </div>
           </div>
         </button>

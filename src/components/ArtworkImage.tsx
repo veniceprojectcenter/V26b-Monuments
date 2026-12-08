@@ -42,7 +42,7 @@ export const ArtworkImage: React.FC<ArtworkImageProps> = ({
         {!compact && (
           <>
             <span className="text-[11px] font-bold text-[#111827] leading-tight">
-              {surveyCode ? surveyCode.toUpperCase() : 'Survey123 Record'}
+              {surveyCode ? surveyCode.toUpperCase() : 'Catalog Record'}
             </span>
             <span className="text-[10px] text-[#6b7280] mt-0.5 leading-tight">
               {regionLabel ? `${regionLabel} • ` : ''}Reference photo pending

@@ -140,7 +140,7 @@ export const FieldSurveyModal: React.FC<FieldSurveyModalProps> = ({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="Citizen GIS Survey"
+      aria-label="Citizen Survey"
     >
       <div
         className="bg-white w-full max-w-lg max-h-[92dvh] sm:rounded-3xl rounded-t-3xl overflow-hidden flex flex-col shadow-2xl border border-[#e2e8f0]"
@@ -154,7 +154,7 @@ export const FieldSurveyModal: React.FC<FieldSurveyModalProps> = ({
             </div>
             <div>
               <h3 className="font-display font-bold text-base">
-                Citizen GIS Survey
+                Citizen Survey
               </h3>
               <p className="text-[10px] text-[#bec6e0] font-mono">
                 Log outdoor Venetian heritage into the GIS database

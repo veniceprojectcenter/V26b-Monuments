@@ -450,11 +450,11 @@ app.post('/api/lens/recognize', async (req, res) => {
           confidence: 99,
           visualEvidence:
             visualEvidence ||
-            `Exact visual match with Survey123 record ${m.surveyCode} (${m.category}) documented at ${m.coordinates.formatted} in ${m.locationName}.`,
+            `Exact visual match with catalog record ${m.surveyCode} (${m.category}) documented at ${m.coordinates.formatted} in ${m.locationName}.`,
           detectedCategory: m.category,
           engine: aiClient
-            ? 'SHA-256 + Gemini 4 Vision (Venice Survey123)'
-            : 'Survey123 Exact Image Fingerprint Matcher',
+            ? 'SHA-256 + Gemini 4 Vision (Venice Catalog)'
+            : 'Catalog Exact Image Fingerprint Matcher',
         },
       });
     }
@@ -465,7 +465,7 @@ app.post('/api/lens/recognize', async (req, res) => {
         success: true,
         matched: false,
         message:
-          `Reference photographs have not yet been supplied for visual comparison against the ${MONUMENTS.length}-artwork catalog. You can log this artifact via the CITIZEN GIS SURVEY.`,
+          `Reference photographs have not yet been supplied for visual comparison against the ${MONUMENTS.length}-artwork catalog. You can log this artifact via the CITIZEN SURVEY.`,
       });
     }
 
@@ -492,22 +492,22 @@ app.post('/api/lens/recognize', async (req, res) => {
         matched: false,
         message:
           shortlist.queryDescription ||
-          'This artifact does not match any currently indexed Survey123 reference photograph in the Venice catalog.',
+          'This artifact does not match any currently indexed reference photograph in the Venice catalog.',
       });
     }
 
-    const systemInstruction = `You are the visual recognition engine for PreserVenice, operating over an ArcGIS Survey123 catalog (${MONUMENTS.length} artworks across ${AVAILABLE_REGIONS.length} Venice regions; ${PRIMARY_REF_BY_MONUMENT_ID.size} artworks currently have loaded reference photos).
+    const systemInstruction = `You are the visual recognition engine for PreserVenice, operating over the PreserVenice catalog (${MONUMENTS.length} artworks across ${AVAILABLE_REGIONS.length} Venice regions; ${PRIMARY_REF_BY_MONUMENT_ID.size} artworks currently have loaded reference photos).
 Compare the [QUERY_IMAGE] visually against the labeled [REF_ARTWORK] photos below.
 CRITICAL RULES:
 - Match strictly on visual appearance of the sculpture/relief/monument and its surrounding stonework/facade, accounting for different camera angles, lighting, framing, or cropping from mobile phones.
 - If the [QUERY_IMAGE] clearly matches one of the [REF_ARTWORK] entries, set isMatch=true, return its exact id in matchedMonumentId, and set confidence between 50 and 99.
 - If the [QUERY_IMAGE] does NOT depict any of the provided [REF_ARTWORK] entries (for example: an unrelated object, unreadable dark/blurred image, or an artwork whose reference photograph is not among the provided candidates), set isMatch=false, matchedMonumentId="", confidence below 40, and explain in visualEvidence what is visible and why no match was confirmed.
-- NEVER invent an artist, date, historical title, material name, or provenance not recorded in the Survey123 catalog.
+- NEVER invent an artist, date, historical title, material name, or provenance not recorded in the PreserVenice catalog.
 - In visualEvidence, describe only observable visual features.`;
 
     const parts: any[] = [
       {
-        text: '[QUERY_IMAGE] Identify which Venice Survey123 artwork this photo shows (or set isMatch=false if none match):',
+        text: '[QUERY_IMAGE] Identify which Venice catalog artwork this photo shows (or set isMatch=false if none match):',
       },
       {
         inlineData: {
@@ -594,7 +594,7 @@ CRITICAL RULES:
             matched: false,
             message:
               parsed.visualEvidence ||
-              `No matching artwork was confirmed across the ${PRIMARY_REF_BY_MONUMENT_ID.size} visually indexed Venice Survey123 artworks.`,
+              `No matching artwork was confirmed across the ${PRIMARY_REF_BY_MONUMENT_ID.size} visually indexed Venice artworks.`,
           });
         }
 
@@ -606,7 +606,7 @@ CRITICAL RULES:
             confidence: Math.min(99, Math.max(45, confidenceNum)),
             visualEvidence:
               parsed.visualEvidence ||
-              `Visual features align with ${matched.regionDisplay} Survey123 record ${matched.surveyCode}.`,
+              `Visual features align with ${matched.regionDisplay} catalog record ${matched.surveyCode}.`,
             detectedCategory: parsed.detectedCategory || matched.category,
             engine: 'Gemini 4 Multimodal Visual Matcher',
           },

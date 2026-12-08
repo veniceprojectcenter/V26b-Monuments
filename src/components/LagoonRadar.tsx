@@ -17,7 +17,7 @@ export const LagoonRadar: React.FC<LagoonRadarProps> = ({
 }) => {
   const [isScanning, setIsScanning] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [lastScanTime, setLastScanTime] = useState('Survey123 Dataset');
+  const [lastScanTime, setLastScanTime] = useState('Venice Catalog');
 
   const plottedMonuments = useMemo(() => {
     if (MONUMENTS.length === 0) return [];

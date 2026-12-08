@@ -709,7 +709,7 @@ export const RoutesScreen: React.FC<RoutesScreenProps> = ({
                       </div>
                     ) : (
                       <span className="text-[11px] font-bold uppercase tracking-wider text-[#b91c1c] min-w-0 break-words">
-                        {regionsLabel} · Survey123
+                        {regionsLabel} · Curated Walk
                       </span>
                     )}
                     {trail.featuredBadge && (

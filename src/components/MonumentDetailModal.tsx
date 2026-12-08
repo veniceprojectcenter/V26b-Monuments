@@ -61,7 +61,7 @@ export const MonumentDetailModal: React.FC<MonumentDetailModalProps> = ({
 
   const handleShareGis = () => {
     navigator.clipboard?.writeText(
-      `PreserVenice Survey123 Node: ${monument.title} [${monument.coordinates.formatted}] - GlobalID: ${monument.arcgisGlobalId}`
+      `PreserVenice Catalog Node: ${monument.title} [${monument.coordinates.formatted}] - GlobalID: ${monument.arcgisGlobalId}`
     );
     setCopiedGis(true);
     setTimeout(() => setCopiedGis(false), 2000);
@@ -125,7 +125,7 @@ export const MonumentDetailModal: React.FC<MonumentDetailModalProps> = ({
 
           {/* Top Left Code Pill */}
           <div className="absolute top-4 left-4 bg-black/70 text-white backdrop-blur-md px-3 py-1 rounded-full text-[11px] font-mono pointer-events-none">
-            {monument.surveyCode}
+            {monument.monumentCode || monument.surveyCode}
           </div>
 
           {/* Coordinate Tag, Enlarge Hint & Photo Counter */}
@@ -227,7 +227,7 @@ export const MonumentDetailModal: React.FC<MonumentDetailModalProps> = ({
                 : 'border-transparent text-[#76777d] hover:text-[#191c1e]'
             }`}
           >
-            Survey123 Overview
+            Artwork Overview
           </button>
           <button
             type="button"
@@ -238,7 +238,7 @@ export const MonumentDetailModal: React.FC<MonumentDetailModalProps> = ({
                 : 'border-transparent text-[#76777d] hover:text-[#191c1e]'
             }`}
           >
-            ArcGIS Record Metadata
+            Catalog Metadata
           </button>
         </div>
 
@@ -265,7 +265,7 @@ export const MonumentDetailModal: React.FC<MonumentDetailModalProps> = ({
                   {monument.title}
                 </h2>
                 <div className="text-xs text-[#76777d] font-medium mt-1 flex flex-wrap items-center gap-2">
-                  <span>Artist: {monument.artist || 'Not recorded in Survey123'}</span>
+                  <span>Artist: {monument.artist || 'Not recorded'}</span>
                   <span>•</span>
                   <span>Artwork Date: {monument.year || 'Not recorded'}</span>
                 </div>
@@ -274,10 +274,10 @@ export const MonumentDetailModal: React.FC<MonumentDetailModalProps> = ({
               {/* Field Notes */}
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[#76777d] mb-1.5">
-                  Survey123 General Notes
+                  General Notes
                 </h4>
                 <p className="text-sm text-[#45464d] leading-relaxed bg-[#f8fafc] p-3.5 rounded-2xl border border-[#e2e8f0]">
-                  {monument.generalNotes || 'No field notes recorded for this artwork in Survey123.'}
+                  {monument.generalNotes || 'No field notes recorded for this artwork.'}
                 </p>
               </div>
 
@@ -309,7 +309,7 @@ export const MonumentDetailModal: React.FC<MonumentDetailModalProps> = ({
                   <div className="flex items-center gap-2">
                     <Database className="w-4 h-4 text-[#0284c7]" />
                     <span className="text-xs font-bold text-[#191c1e]">
-                      ArcGIS Survey123 Source Record
+                      Catalog Source Record
                     </span>
                   </div>
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#dae2fd] text-[#131b2e]">
@@ -363,11 +363,11 @@ export const MonumentDetailModal: React.FC<MonumentDetailModalProps> = ({
 
                 <div className="p-3 bg-[#eceef0] rounded-xl">
                   <span className="text-[10px] text-[#76777d] uppercase font-bold block">
-                    Survey123 Region
+                    Recorded Region
                   </span>
                   <span className="font-bold text-[#191c1e] text-xs">
                     {monument.rawRegion === 'Unassigned'
-                      ? 'Not recorded in Survey123'
+                      ? 'Not recorded'
                       : `${monument.rawRegion}${
                           monument.rawRegion !== monument.regionDisplay
                             ? ` (${monument.regionDisplay})`

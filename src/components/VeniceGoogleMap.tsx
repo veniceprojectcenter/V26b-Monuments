@@ -1080,18 +1080,15 @@ const VeniceGoogleMapInner: React.FC<Omit<VeniceGoogleMapProps, 'apiKey'>> = ({
                 ) : (
                   <div className="relative flex flex-col items-center">
                     <div
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold flex items-center gap-1 shadow-md border border-white/60 transition ${
+                      className={`p-1.5 rounded-full flex items-center justify-center shadow-md border border-white/80 transition ${
                         isSelected
-                          ? `${categoryTheme.bg} text-white ring-2 ring-white scale-110`
+                          ? `${categoryTheme.bg} text-white ring-2 ring-white scale-115`
                           : isAlreadyVisited
                           ? 'bg-black text-white/90 border-white/40 opacity-80'
                           : `${categoryTheme.bg} text-white`
                       }`}
                     >
                       <MapPin className="w-3 h-3 fill-current shrink-0" />
-                      <span className="hidden sm:inline-block max-w-[110px] truncate text-[10px]">
-                        {m.title}
-                      </span>
                     </div>
                     <div className={`w-1.5 h-1.5 rotate-45 -mt-0.5 shadow-2xs ${diamondColorClass}`}></div>
                   </div>
@@ -1272,8 +1269,8 @@ const OfflineVeniceFallbackMap: React.FC<{
           <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
           <span className="text-white/90 leading-snug">
             {reason === 'quota_exceeded'
-              ? 'Live Google Maps tiles & street routing paused (daily quota reached). Interactive Survey123 GIS pins active.'
-              : 'Google Maps API key not configured. Interactive Survey123 GIS pins active.'}
+              ? 'Live Google Maps tiles & street routing paused (daily quota reached). Interactive GIS pins active.'
+              : 'Google Maps API key not configured. Interactive GIS pins active.'}
           </span>
           {reason === 'quota_exceeded' && (
             <button
@@ -1310,15 +1307,15 @@ const OfflineVeniceFallbackMap: React.FC<{
             type="button"
             onClick={() => onSelectMonument(monument)}
             style={{ left: `${x}%`, top: `${y}%` }}
-            className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center gap-1 rounded-full border border-white text-white shadow-md transition-transform cursor-pointer ${
-              stopInfo ? `${theme.bg} px-2 py-0.5 text-[10px] font-bold z-20` : `${theme.bg} p-1.5 z-10`
+            className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center rounded-full border border-white text-white shadow-md transition-transform cursor-pointer ${
+              stopInfo ? `${theme.bg} px-2 py-0.5 text-[10px] font-bold z-20` : `${theme.bg} p-1 z-10`
             } ${isSelected ? 'ring-2 ring-white scale-125 z-30' : 'hover:scale-115'}`}
             title={monument.title}
           >
             {stopInfo ? (
               <span>{stopInfo.order}</span>
             ) : (
-              <span className="w-1.5 h-1.5 rounded-full bg-white" />
+              <MapPin className="w-2.5 h-2.5 fill-current shrink-0" />
             )}
           </button>
         );

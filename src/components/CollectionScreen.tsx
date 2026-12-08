@@ -128,7 +128,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
       <div className="flex items-start justify-between gap-4 mb-4">
         <div className="min-w-0">
           <div className="text-[11px] font-bold tracking-wider text-[#b91c1c] uppercase mb-1">
-            PRESERVENICE VENICE SURVEY123 ARCHIVE
+            PRESERVENICE VENICE ARCHIVE
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#111827] tracking-tight">
             Venice Heritage Collection
@@ -136,7 +136,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
           <p className="text-xs text-[#6b7280] mt-1 tabular-nums">
             {activeCategory === 'Collections'
               ? `${REGIONAL_COLLECTIONS.length} regional collections across Venice (${MONUMENTS.length} artworks)`
-              : `${filteredMonuments.length} of ${MONUMENTS.length} ArcGIS Survey123 artworks across ${DATASET_STATS.regionsCount} Venice regions`}
+              : `${filteredMonuments.length} of ${MONUMENTS.length} cataloged artworks across ${DATASET_STATS.regionsCount} Venice regions`}
           </p>
         </div>
 
@@ -380,11 +380,11 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
         /* Empty State */
         <div className="bg-white border border-[#e5e7eb] rounded-3xl p-8 text-center">
           <p className="font-display font-bold text-base text-[#111827]">
-            No Matching Survey123 Artworks
+            No Matching Artworks
           </p>
           <p className="text-xs text-[#6b7280] mt-1">
             {only3D
-              ? `Only ${DATASET_STATS.with3DModelCount} of ${DATASET_STATS.totalArtworks} Survey123 records currently report _3d_model_captured = "Yes".`
+              ? `Only ${DATASET_STATS.with3DModelCount} of ${DATASET_STATS.totalArtworks} catalog records currently report _3d_model_captured = "Yes".`
               : 'Try adjusting your search query or filters.'}
           </p>
         </div>
@@ -453,7 +453,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
                       <p className="text-xs text-[#4b5563] line-clamp-2 mt-2 leading-relaxed">
                         {monument.generalNotes
                           ? `Field Note: "${monument.generalNotes}"`
-                          : 'No additional field notes recorded in Survey123.'}
+                          : 'No additional field notes recorded.'}
                       </p>
                     </div>
 

@@ -326,7 +326,7 @@ export const LensScreen: React.FC<LensScreenProps> = ({
             confidence: data.match.confidence || 96,
             visualEvidence:
               data.match.visualEvidence ||
-              `Matched Survey123 record ${matchedMonument.surveyCode} (${matchedMonument.category} • ${matchedMonument.regionDisplay}).`,
+              `Matched catalog record ${matchedMonument.surveyCode} (${matchedMonument.category} • ${matchedMonument.regionDisplay}).`,
             detectedCategory: data.match.detectedCategory || matchedMonument.category,
             engine: data.match.engine || 'PreserVenice Visual Lens Engine',
           });
@@ -482,7 +482,7 @@ export const LensScreen: React.FC<LensScreenProps> = ({
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[#b91c1c] uppercase mb-0.5">
             <Sparkles className="w-3.5 h-3.5 text-[#b91c1c] shrink-0" />
-            <span className="truncate">VENICE SURVEY123 VISUAL INDEX</span>
+            <span className="truncate">VENICE HERITAGE VISUAL INDEX</span>
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#111827] tracking-tight flex flex-wrap items-center gap-2">
             <span>PreserVenice Lens</span>
@@ -499,7 +499,7 @@ export const LensScreen: React.FC<LensScreenProps> = ({
           type="button"
           onClick={() => setShowSurveyInfo(!showSurveyInfo)}
           className="shrink-0 p-2.5 rounded-2xl bg-[#f3f4f6] hover:bg-[#e5e7eb] text-[#374151] hover:text-[#111827] transition cursor-pointer"
-          title="ArcGIS Survey123 Dataset Schema"
+          title="Venice Dataset Schema"
           aria-label="Dataset Info"
           aria-expanded={showSurveyInfo}
         >
@@ -541,13 +541,13 @@ export const LensScreen: React.FC<LensScreenProps> = ({
         </button>
       </div>
 
-      {/* Survey123 Schema Info Banner */}
+      {/* Dataset Schema Info Banner */}
       {showSurveyInfo && (
         <div className="mb-4 bg-gradient-to-r from-[#131b2e] to-[#1e293b] text-white p-4 rounded-3xl text-xs space-y-2 border border-white/10 animate-in fade-in duration-200">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 font-bold text-[#93ccff]">
               <Info className="w-4 h-4 text-[#ff6d4d]" />
-              <span>Imported Survey123 Venice Schema</span>
+              <span>Venice Catalog Schema</span>
             </div>
             <button onClick={() => setShowSurveyInfo(false)} className="text-white/60 hover:text-white cursor-pointer">
               <X className="w-4 h-4" />
@@ -589,7 +589,7 @@ export const LensScreen: React.FC<LensScreenProps> = ({
                   <p className="text-[11px] text-white/80">
                     {recognitionError
                       ? 'Could not complete recognition with the server'
-                      : `${DATASET_STATS.totalArtworks}-artwork Venice Survey123 catalog`}
+                      : `${DATASET_STATS.totalArtworks}-artwork Venice heritage catalog`}
                   </p>
                 </div>
               </div>
@@ -630,7 +630,7 @@ export const LensScreen: React.FC<LensScreenProps> = ({
                         noMatchMessage !==
                           'This artifact is not currently catalogued in the PreserVenice database.'
                           ? noMatchMessage
-                          : 'No matching item was found in the PreserVenice database. You can log this artwork directly via the CITIZEN GIS SURVEY below.')}
+                          : 'No matching item was found in the PreserVenice database. You can log this artwork directly via the CITIZEN SURVEY below.')}
                     </p>
                   </div>
                 </div>
@@ -655,7 +655,7 @@ export const LensScreen: React.FC<LensScreenProps> = ({
                     </div>
                     <div className="text-xs font-bold text-white mt-0.5">
                       Log this uncatalogued artifact in the{' '}
-                      <span className="underline text-[#ff6d4d]">CITIZEN GIS SURVEY (Survey123)</span>
+                      <span className="underline text-[#ff6d4d]">CITIZEN SURVEY (Survey123)</span>
                     </div>
                   </div>
                   <ExternalLink className="w-4 h-4 text-[#ff6d4d] shrink-0" />
@@ -759,7 +759,7 @@ export const LensScreen: React.FC<LensScreenProps> = ({
               <div className="flex justify-between items-end">
                 <div className="w-7 h-7 border-b-3 border-l-3 border-white rounded-bl-xl shadow-xs"></div>
                 <div className="text-[10px] text-white/80 font-mono bg-black/40 backdrop-blur-xs px-2.5 py-0.5 rounded-full">
-                  {DATASET_STATS.totalArtworks} Survey123 Catalog Works
+                  {DATASET_STATS.totalArtworks} Catalog Works
                 </div>
                 <div className="w-7 h-7 border-b-3 border-r-3 border-white rounded-br-xl shadow-xs"></div>
               </div>
@@ -772,7 +772,7 @@ export const LensScreen: React.FC<LensScreenProps> = ({
                   Matching Against Venice Index...
                 </h3>
                 <p className="text-xs text-[#bec6e0] mt-1 max-w-xs leading-relaxed">
-                  Comparing visual geometry and stonework across indexed Survey123 artwork records.
+                  Comparing visual geometry and stonework across indexed Venice artwork records.
                 </p>
               </div>
             )}
@@ -944,7 +944,7 @@ export const LensScreen: React.FC<LensScreenProps> = ({
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                   <span className="absolute bottom-2 left-2 bg-[#b91c1c] text-white text-[9px] font-bold px-2 py-0.5 rounded-full">
-                    Survey123 Match
+                    Catalog Match
                   </span>
                   {!matchedImageFailed && (
                     <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center">
@@ -1005,7 +1005,7 @@ export const LensScreen: React.FC<LensScreenProps> = ({
                     {result.monument.title}
                   </h2>
                   <div className="text-xs text-[#4b5563] font-medium mt-0.5">
-                    Artist: {result.monument.artist || 'Not recorded in Survey123'}
+                    Artist: {result.monument.artist || 'Not recorded'}
                     {' • '}
                     Date: {result.monument.year || 'Not recorded'}
                   </div>
@@ -1028,7 +1028,7 @@ export const LensScreen: React.FC<LensScreenProps> = ({
                 </button>
               </div>
 
-              {/* Survey123 Coordinates & GlobalID */}
+              {/* Artwork Coordinates & GlobalID */}
               <div className="bg-[#f9fafb] rounded-2xl p-3 border border-[#e5e7eb] text-xs space-y-1.5 mb-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[#111827]">
                   <span className="flex items-center gap-1.5 font-bold min-w-0">
@@ -1063,11 +1063,11 @@ export const LensScreen: React.FC<LensScreenProps> = ({
               {/* Recorded General Notes */}
               <div className="text-xs text-[#4b5563] space-y-1.5 mb-4 leading-relaxed bg-[#f9fafb] p-3 rounded-xl border border-[#e5e7eb]">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-[#6b7280]">
-                  Survey123 General Notes
+                  General Notes
                 </div>
                 <p>
                   {result.monument.generalNotes ||
-                    'No field notes recorded for this artwork in Survey123.'}
+                    'No field notes recorded for this artwork.'}
                 </p>
               </div>
 
@@ -1078,7 +1078,7 @@ export const LensScreen: React.FC<LensScreenProps> = ({
                   className="w-full py-3 bg-[#111827] hover:bg-black text-white rounded-2xl text-xs font-bold flex items-center justify-center gap-2 transition active:scale-95 shadow-sm cursor-pointer"
                 >
                   <Eye className="w-4 h-4 text-[#fee2e2]" />
-                  <span>View Survey123 Record</span>
+                  <span>View Artwork Record</span>
                 </button>
 
                 <button

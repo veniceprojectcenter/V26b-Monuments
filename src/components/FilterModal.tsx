@@ -55,7 +55,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="Filter Venice Survey123 Catalog"
+      aria-label="Filter Venice Catalog"
     >
       <div
         className="bg-white w-full max-w-lg max-h-[85dvh] sm:rounded-3xl rounded-t-3xl overflow-hidden flex flex-col shadow-2xl border border-[#e2e8f0]"
@@ -64,7 +64,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
         {/* Header */}
         <div className="p-5 border-b border-[#e2e8f0] flex items-center justify-between shrink-0">
           <h3 className="font-display text-lg font-bold text-[#191c1e]">
-            Filter Venice Survey123 Catalog
+            Filter Venice Catalog
           </h3>
           <button
             type="button"
@@ -121,7 +121,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
           {/* Artwork Type */}
           <div>
             <span className="text-xs font-bold text-[#191c1e] uppercase tracking-wider block mb-2">
-              Survey123 Artwork Type
+              Artwork Type
             </span>
             <div className="flex flex-wrap gap-2">
               {CATEGORIES.map((c) => (
@@ -142,7 +142,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
             </div>
           </div>
 
-          {/* Toggles matching real Survey123 attributes */}
+          {/* Toggles matching catalog attributes */}
           <div className="space-y-2.5 pt-1">
             <label className="flex items-center gap-3 p-3 bg-[#eceef0] rounded-2xl cursor-pointer">
               <input
@@ -152,7 +152,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                 className="w-4 h-4 accent-[#b91c1c] rounded cursor-pointer shrink-0"
               />
               <span className="text-xs font-bold text-[#191c1e]">
-                Only show artworks with recorded Survey123 general notes
+                Only show artworks with recorded general notes
               </span>
             </label>
 
@@ -180,7 +180,7 @@ export const FilterModal: React.FC<FilterModalProps> = ({
                   Only show records with 3D model captured
                 </span>
                 <span className="text-[10px] text-[#6b7280]">
-                  Currently {DATASET_STATS.with3DModelCount} of {DATASET_STATS.totalArtworks} Survey123 records report _3d_model_captured = &quot;Yes&quot;
+                  Currently {DATASET_STATS.with3DModelCount} of {DATASET_STATS.totalArtworks} catalog records report _3d_model_captured = &quot;Yes&quot;
                 </span>
               </div>
             </label>

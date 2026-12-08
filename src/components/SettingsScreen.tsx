@@ -88,7 +88,7 @@ export const SettingsScreen: React.FC = () => {
                   Offline Venice GIS Map Cache
                 </h4>
                 <p className="text-xs text-[#76777d]">
-                  Cached vector tiles: 48 MB • Survey123 records: {DATASET_STATS.totalArtworks} artworks ({DATASET_STATS.regionsCount} regions)
+                  Cached vector tiles: 48 MB • Catalog records: {DATASET_STATS.totalArtworks} artworks ({DATASET_STATS.regionsCount} regions)
                 </p>
               </div>
             </div>

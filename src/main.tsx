@@ -14,7 +14,7 @@ const markGmpQuotaExceeded = (args?: unknown[]) => {
   window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
   if (args && args.length > 0) {
     console.warn(
-      '[PreserVenice] Google Maps Platform quota limit reached; using offline Survey123 GIS view.',
+      '[PreserVenice] Google Maps Platform quota limit reached; using offline GIS view.',
       ...args
     );
   }

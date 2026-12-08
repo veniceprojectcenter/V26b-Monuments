@@ -129,12 +129,12 @@ export const ArtworkOfTheDay: React.FC<ArtworkOfTheDayProps> = ({
             </span>
           </div>
 
-          {/* Title and Survey123 Recording Metadata */}
+          {/* Title and Recording Metadata */}
           <h3 className="font-display text-2xl font-bold text-[#111827] tracking-tight leading-snug">
             {monument.title}
           </h3>
           <p className="text-xs text-[#6b7280] font-medium mt-1">
-            {monument.artist ? `Artist: ${monument.artist}` : 'Artist: Not recorded in Survey123'}
+            {monument.artist ? `Artist: ${monument.artist}` : 'Artist: Not recorded'}
             {' • '}
             {monument.year ? `Date: ${monument.year}` : `Recorded ${monument.creationDate.split(' ')[0]}`}
           </p>

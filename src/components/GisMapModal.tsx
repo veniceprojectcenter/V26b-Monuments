@@ -399,6 +399,8 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
       setCurrentCenter(targetCoords);
       setCurrentZoom(17);
       setBottomMode('monument');
+      setActiveIsland(REGION_MAP_VIEWPORTS[0].name);
+      setActiveLayer('all');
       const nearby = MONUMENTS.find(
         (m) =>
           Math.abs(m.coordinates.lat - targetCoords.lat) < 0.0002 &&
@@ -705,19 +707,41 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
 
   const apiKey = ((import.meta as any).env.VITE_GOOGLE_MAPS_API_KEY as string) || '';
 
+  const activeRegionViewport = useMemo(
+    () => REGION_MAP_VIEWPORTS.find((r) => r.name === activeIsland) || REGION_MAP_VIEWPORTS[0],
+    [activeIsland]
+  );
+
+  const regionScopedMonuments = useMemo(() => {
+    const targetRegion = activeRegionViewport.rawRegion;
+    if (targetRegion === 'All') return MONUMENTS;
+    return MONUMENTS.filter((m) => m.rawRegion === targetRegion);
+  }, [activeRegionViewport]);
+
   const filteredMonuments = useMemo(() => {
     if (effectiveRoute) {
       const routeMonumentIds = new Set(effectiveRoute.stops.map((s) => s.monumentId));
       return MONUMENTS.filter((m) => routeMonumentIds.has(m.id));
     }
-    return MONUMENTS.filter((m) => {
+    return regionScopedMonuments.filter((m) => {
       if (activeLayer === 'statues') return m.category === 'Statues';
       if (activeLayer === 'reliefs') return m.category === 'Reliefs';
       if (activeLayer === 'monuments') return m.category === 'Monuments';
       if (activeLayer === '3d') return m.has3DModel;
       return true;
     });
-  }, [effectiveRoute, activeLayer]);
+  }, [effectiveRoute, activeLayer, regionScopedMonuments]);
+
+  // Keep selectedMonument consistent with active region/category filters in full-map mode
+  useEffect(() => {
+    if (effectiveRoute || targetCoords) return;
+    setSelectedMonument((prev) => {
+      if (prev && filteredMonuments.some((m) => m.id === prev.id)) {
+        return prev;
+      }
+      return filteredMonuments[0] || null;
+    });
+  }, [effectiveRoute, targetCoords, filteredMonuments]);
 
   const handleSelectPinMonument = useCallback((m: Monument) => {
     setSelectedMonument(m);
@@ -1055,7 +1079,7 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
                 : 'bg-[#eceef0] text-[#191c1e] hover:bg-[#e0e3e5]'
             }`}
           >
-            All Works ({MONUMENTS.length})
+            All Works ({regionScopedMonuments.length})
           </button>
 
           <button
@@ -1418,7 +1442,9 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
 
                   <div className="mt-2.5 flex items-center justify-between gap-2">
                     <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-[#f1f5f9] text-[#334155] truncate max-w-[125px]">
-                      {selectedMonument.generalNotes || selectedMonument.surveyCode}
+                      {selectedMonument.generalNotes ||
+                        selectedMonument.monumentCode ||
+                        selectedMonument.surveyCode}
                     </span>
 
                     <button

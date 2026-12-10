@@ -14,6 +14,7 @@ import {
   hasAccessibleArchiveImage,
   resolveDatasetImageUrl,
 } from './surveyDataset.ts';
+import { HAS_CONDITION_SCORES, getConditionScore } from './preservenice.ts';
 
 export const VENICE_CENTER = {
   lat: 45.4371,
@@ -239,8 +240,15 @@ function formatBreakdownTag(list: Monument[]): string {
   return parts.join(' • ') || `${list.length} Works`;
 }
 
-export const REGIONAL_COLLECTIONS: RegionalCollection[] = AVAILABLE_REGIONS.map((reg) => {
-  const artworks = monumentsByRawRegion.get(reg.rawRegion) || [];
+// Collections hold only artworks that need restoration/preservation. Until scores
+// have been generated, every artwork is listed.
+const needsCare = (m: Monument) =>
+  !HAS_CONDITION_SCORES || Boolean(getConditionScore(m.monumentCode)?.needsRestoration);
+
+export const REGIONAL_COLLECTIONS: RegionalCollection[] = AVAILABLE_REGIONS.filter((reg) =>
+  (monumentsByRawRegion.get(reg.rawRegion) || []).some(needsCare)
+).map((reg) => {
+  const artworks = (monumentsByRawRegion.get(reg.rawRegion) || []).filter(needsCare);
   const breakdown = formatBreakdownTag(artworks);
   const coverMonument = artworks.find((m) => m.hasAccessibleImage) || artworks[0];
   const rawNoteSuffix =

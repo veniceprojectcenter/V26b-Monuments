@@ -46,6 +46,61 @@ const PORT =
 
 app.use(express.json({ limit: '25mb' }));
 
+// Gemini model selection. GEMINI_MODEL overrides the default; GEMINI_FALLBACK_MODELS
+// (comma-separated) overrides the fallback chain used when a model is overloaded,
+// rate-limited, or unavailable to this API key.
+const GEMINI_PRIMARY_MODEL = (process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim();
+const GEMINI_FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.6-flash,gemini-3.5-flash-lite')
+  .split(',')
+  .map((m) => m.trim())
+  .filter((m) => m && m !== GEMINI_PRIMARY_MODEL);
+const GEMINI_MODELS = [GEMINI_PRIMARY_MODEL, ...GEMINI_FALLBACK_MODELS];
+
+type GenerateContentParams = Parameters<GoogleGenAI['models']['generateContent']>[0];
+
+function isRetryableGeminiError(err: any): boolean {
+  const status = Number(err?.status ?? err?.code ?? err?.error?.code);
+  const text = String(err?.message ?? '');
+  if ([404, 408, 429, 500, 502, 503, 504].includes(status)) return true;
+  return /UNAVAILABLE|RESOURCE_EXHAUSTED|NOT_FOUND|DEADLINE_EXCEEDED|overloaded|high demand|not found|not supported|(404|429|500|503|504)/i.test(
+    text
+  );
+}
+
+/** Calls Gemini, moving down the model chain when a model is busy or unavailable. */
+async function generateWithFallback(
+  aiClient: GoogleGenAI,
+  params: Omit<GenerateContentParams, 'model'>
+) {
+  let lastError: any = null;
+  for (const model of GEMINI_MODELS) {
+    try {
+      const response = await aiClient.models.generateContent({ ...params, model });
+      return Object.assign(response, { modelUsed: model });
+    } catch (err: any) {
+      lastError = err;
+      console.warn(`Gemini model ${model} failed:`, err?.message);
+      if (!isRetryableGeminiError(err)) break;
+    }
+  }
+  throw lastError ?? new Error('Gemini request failed.');
+}
+
+/** Turns raw Gemini SDK errors (often JSON blobs) into a short user-facing message. */
+function friendlyGeminiError(err: any): string {
+  const raw = String(err?.message ?? '');
+  if (/high demand|UNAVAILABLE|overloaded|503/i.test(raw)) {
+    return 'The visual recognition service is busy right now. Please wait a moment and tap Retry Match.';
+  }
+  if (/RESOURCE_EXHAUSTED|quota|429/i.test(raw)) {
+    return 'The visual recognition service has reached its usage limit. Please try again later.';
+  }
+  if (/API key|PERMISSION_DENIED|403|401/i.test(raw)) {
+    return 'The visual recognition service is not configured correctly (Gemini API key rejected).';
+  }
+  return 'Gemini visual recognition request failed. Please check your connection and try again.';
+}
+
 const ALLOWED_IMAGE_MIME_TYPES = new Set([
   'image/jpeg',
   'image/png',
@@ -238,6 +293,7 @@ app.get('/api/health', (_req, res) => {
     indexedImagesCount: REFERENCE_IMAGES.length,
     indexedMonumentsCount: PRIMARY_REF_BY_MONUMENT_ID.size,
     geminiConfigured: !!process.env.GEMINI_API_KEY,
+    geminiModels: GEMINI_MODELS,
   });
 });
 
@@ -272,8 +328,7 @@ async function selectCandidateReferences(
   let isVenetianArtworkQuery = true;
 
   try {
-    const preResponse = await aiClient.models.generateContent({
-      model: 'gemini-4-hydrogen',
+    const preResponse = await generateWithFallback(aiClient, {
       contents: {
         parts: [
           {
@@ -397,11 +452,7 @@ app.post('/api/lens/recognize', async (req, res) => {
     const aiClient = process.env.GEMINI_API_KEY
       ? new GoogleGenAI({
           apiKey: process.env.GEMINI_API_KEY,
-          httpOptions: {
-            headers: {
-              'User-Agent': 'aistudio-build',
-            },
-          },
+          httpOptions: { timeout: 45_000 },
         })
       : null;
 
@@ -413,8 +464,7 @@ app.post('/api/lens/recognize', async (req, res) => {
 
       if (!visualEvidence && aiClient) {
         try {
-          const obsResponse = await aiClient.models.generateContent({
-            model: 'gemini-4-hydrogen',
+          const obsResponse = await generateWithFallback(aiClient, {
             contents: {
               parts: [
                 {
@@ -453,7 +503,7 @@ app.post('/api/lens/recognize', async (req, res) => {
             `Exact visual match with catalog record ${m.surveyCode} (${m.category}) documented at ${m.coordinates.formatted} in ${m.locationName}.`,
           detectedCategory: m.category,
           engine: aiClient
-            ? 'SHA-256 + Gemini 4 Vision (Venice Catalog)'
+            ? 'SHA-256 + Gemini Vision (Venice Catalog)'
             : 'Catalog Exact Image Fingerprint Matcher',
         },
       });
@@ -541,8 +591,7 @@ CRITICAL RULES:
     let lastGeminiError: any = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const response = await aiClient.models.generateContent({
-          model: 'gemini-4-hydrogen',
+        const response = await generateWithFallback(aiClient, {
           contents: { parts },
           config: {
             systemInstruction,
@@ -608,12 +657,15 @@ CRITICAL RULES:
               parsed.visualEvidence ||
               `Visual features align with ${matched.regionDisplay} catalog record ${matched.surveyCode}.`,
             detectedCategory: parsed.detectedCategory || matched.category,
-            engine: 'Gemini 4 Multimodal Visual Matcher',
+            engine: `Gemini Multimodal Visual Matcher (${response.modelUsed})`,
           },
         });
       } catch (geminiError: any) {
         lastGeminiError = geminiError;
         console.warn(`Gemini multimodal attempt ${attempt + 1} failed:`, geminiError?.message);
+        // The model chain already retried busy/unavailable models; only retry
+        // here for one-off failures such as malformed JSON output.
+        if (isRetryableGeminiError(geminiError)) break;
         if (attempt === 0) {
           await new Promise((r) => setTimeout(r, 600));
         }
@@ -622,9 +674,7 @@ CRITICAL RULES:
 
     return res.status(502).json({
       success: false,
-      error:
-        lastGeminiError?.message ||
-        'Gemini visual recognition request failed. Please check your connection and try again.',
+      error: friendlyGeminiError(lastGeminiError),
     });
   } catch (error: any) {
     console.error('Error in /api/lens/recognize:', error);
@@ -694,7 +744,12 @@ async function start() {
   });
 }
 
-start().catch((err) => {
-  console.error('Failed to start PreserVenice server:', err);
-  process.exit(1);
-});
+// Vercel imports the Express app as a serverless function; local/Cloud Run deployments start the listener.
+if (process.env.VERCEL !== '1') {
+  start().catch((err) => {
+    console.error('Failed to start PreserVenice server:', err);
+    process.exit(1);
+  });
+}
+
+export default app;

@@ -26,7 +26,7 @@ import {
 const CITIZEN_GIS_SURVEY_URL = 'https://arcg.is/X8W4y2';
 import { DATASET_STATS } from '../data/monuments';
 import { Monument } from '../types';
-import { getCategoryPinTheme } from './VeniceGoogleMap';
+import { getCategoryPinTheme } from './VeniceMap';
 import { ImageLightboxModal } from './ImageLightboxModal';
 import { ArtworkImage } from './ArtworkImage';
 import {
@@ -281,7 +281,7 @@ export const LensScreen: React.FC<LensScreenProps> = ({
       }
 
       const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 45000);
+      const timeoutId = window.setTimeout(() => controller.abort(), 110000);
 
       try {
         const response = await fetch('/api/lens/recognize', {

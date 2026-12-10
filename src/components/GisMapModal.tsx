@@ -25,11 +25,11 @@ import { isPremadeTrail } from '../services/trailPhotos';
 import { TrailPhotoUploadModal } from './TrailPhotoUploadModal';
 import { ArtworkImage } from './ArtworkImage';
 import {
-  VeniceGoogleMap,
+  VeniceMap,
   ApproachRouteInfo,
   ActiveLegInfo,
   RouteSummaryInfo,
-} from './VeniceGoogleMap';
+} from './VeniceMap';
 import {
   LatLngPoint,
   RouteStatus,
@@ -51,7 +51,6 @@ interface GisMapModalProps {
   activeRoute?: CuratedTrail | null;
   onClearActiveRoute?: () => void;
   activeStopIndex?: number;
-  quotaExceeded?: boolean;
   onOpenTrailPhotosInMenu?: (trail: CuratedTrail) => void;
 }
 
@@ -85,10 +84,8 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
   activeRoute,
   onClearActiveRoute,
   activeStopIndex = 0,
-  quotaExceeded = false,
   onOpenTrailPhotosInMenu,
 }) => {
-  const [mapType, setMapType] = useState<'roadmap' | 'satellite' | 'hybrid'>('satellite');
   const [currentCenter, setCurrentCenter] = useState(
     targetCoords || REGION_MAP_VIEWPORTS[0].coords
   );
@@ -368,7 +365,7 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
     }
   }, [isOpen]);
 
-  // Auto-enter Google Maps-style walking navigation once per open/route transition
+  // Auto-enter turn-by-turn walking navigation once per open/route transition
   useEffect(() => {
     if (!isOpen) return;
 
@@ -705,8 +702,6 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
     };
   }, [navigationPhase, userApproachInfo, activeLegInfo, userLocation, navTargetMonument]);
 
-  const apiKey = ((import.meta as any).env.VITE_GOOGLE_MAPS_API_KEY as string) || '';
-
   const activeRegionViewport = useMemo(
     () => REGION_MAP_VIEWPORTS.find((r) => r.name === activeIsland) || REGION_MAP_VIEWPORTS[0],
     [activeIsland]
@@ -792,7 +787,7 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
 
   const showPremadeRoutePhotoButton = isPremadeTrail(effectiveRoute);
 
-  // Header route total label: strictly use authentic Google Maps total when computed, never fake straight-line multiplier
+  // Header route total label: use the computed walking total when available, never fake straight-line multiplier
   const routeSummaryBadgeText = (() => {
     if (!effectiveRoute) return '';
     if (routeSummaryInfo?.isCalculating) {
@@ -852,7 +847,7 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
                 PreserVenice GIS Cartography
               </span>
               <span className="hidden sm:inline-block bg-[#fee2e2] text-[#b91c1c] text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0">
-                Google Maps High-Res
+                OpenStreetMap
               </span>
             </div>
             <div className="text-[10px] font-mono text-[#76777d] truncate">
@@ -864,38 +859,7 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
 
         {/* View Switcher & Close Button */}
         <div className="flex items-center gap-2 shrink-0">
-          <div className="flex bg-[#eceef0] p-0.5 rounded-xl text-xs font-semibold">
-            <button
-              onClick={() => setMapType('satellite')}
-              className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                mapType === 'satellite'
-                  ? 'bg-white text-black shadow-2xs font-bold'
-                  : 'text-[#45464d] hover:text-[#191c1e]'
-              }`}
-            >
-              Satellite
-            </button>
-            <button
-              onClick={() => setMapType('roadmap')}
-              className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                mapType === 'roadmap'
-                  ? 'bg-white text-black shadow-2xs font-bold'
-                  : 'text-[#45464d] hover:text-[#191c1e]'
-              }`}
-            >
-              Roadmap
-            </button>
-            <button
-              onClick={() => setMapType('hybrid')}
-              className={`hidden sm:inline-block px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                mapType === 'hybrid'
-                  ? 'bg-white text-black shadow-2xs font-bold'
-                  : 'text-[#45464d] hover:text-[#191c1e]'
-              }`}
-            >
-              Hybrid
-            </button>
-          </div>
+          <span className="rounded-lg bg-[#eceef0] px-2.5 py-1 text-xs font-semibold text-[#45464d]">OpenStreetMap</span>
 
           <button
             onClick={onClose}
@@ -1164,12 +1128,10 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
 
       {/* Main Map Viewport */}
       <div className="relative flex-1 bg-[#131b2e] overflow-hidden select-none">
-        <VeniceGoogleMap
-          apiKey={apiKey}
+        <VeniceMap
           monuments={filteredMonuments}
           selectedMonument={selectedMonument}
           onSelectMonument={handleSelectPinMonument}
-          mapType={mapType}
           center={currentCenter}
           zoom={currentZoom}
           activeRoute={effectiveRoute}
@@ -1190,7 +1152,6 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
           onActiveLegInfoChange={handleActiveLegInfoChange}
           onRouteSummaryChange={handleRouteSummaryChange}
           isVisible={isOpen}
-          quotaExceeded={quotaExceeded}
         />
 
         {/* Bottom Dock Container */}
@@ -1236,7 +1197,7 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
             </div>
           )}
 
-          {/* Option A: Live Google Maps Turn-by-Turn Walking Directions Card */}
+          {/* Option A: Live Turn-by-Turn Walking Directions Card */}
           {showDirectionsCard && (
             <div className="pointer-events-auto w-full sm:w-[28rem] bg-[#0f172a]/95 backdrop-blur-md text-white rounded-3xl p-4 shadow-2xl border border-white/15 animate-in slide-in-from-bottom duration-200">
               <div className="flex items-start gap-3">
@@ -1301,7 +1262,7 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
                       </p>
                       <p className="text-xs text-white/80 leading-relaxed">
                         {activeNavData.errorReason ||
-                          'Google Maps could not compute a continuous pedestrian route along Venice walkways and bridges.'}
+                          'Could not compute a continuous pedestrian route along Venice walkways and bridges.'}
                       </p>
                       {activeNavData.directDistanceText && (
                         <p className="text-[11px] font-mono text-white/65">
@@ -1432,6 +1393,7 @@ export const GisMapModal: React.FC<GisMapModalProps> = ({
                 <div className="flex-1 min-w-0">
                   <div className="text-[10px] font-bold text-[#b91c1c] uppercase tracking-wider truncate">
                     {selectedMonument.regionDisplay} • {selectedMonument.category}
+                    {selectedMonument.monumentCode ? ` • ${selectedMonument.monumentCode}` : ''}
                   </div>
                   <h4 className="font-display font-bold text-sm text-[#191c1e] truncate leading-tight mt-0.5">
                     {selectedMonument.title}

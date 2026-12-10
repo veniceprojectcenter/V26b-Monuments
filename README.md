@@ -34,7 +34,7 @@ Records and images live in `public/assets/aistudio/` and are wrapped by `src/dat
 ## Tech stack
 
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS, Motion, Lucide icons
-- **Maps:** Google Maps Platform via `@vis.gl/react-google-maps`
+- **Maps:** OpenStreetMap tiles via Leaflet (`react-leaflet`), walking directions from OSRM
 - **Backend:** Node.js and Express (`server.ts`), which serves the app and the recognition API
 - **AI:** Google Gemini through the `@google/genai` SDK (server-side)
 - **Data and auth:** Firebase (Google sign-in) and Cloud Firestore for trail photos
@@ -46,7 +46,6 @@ Records and images live in `public/assets/aistudio/` and are wrapped by `src/dat
 
 - [Bun](https://bun.sh)
 - A [Gemini API key](https://aistudio.google.com/apikey) (needed for Lens)
-- A Google Maps Platform API key (needed for the maps)
 
 ### Run locally
 
@@ -64,7 +63,7 @@ bun run dev              # starts the server, default http://localhost:3000
 | Variable | Purpose |
 |---|---|
 | `GEMINI_API_KEY` | Gemini API access for the Lens recognition endpoint |
-| `VITE_GOOGLE_MAPS_API_KEY` | Google Maps API key for the map views |
+| `VITE_OSRM_URL` | Optional OSRM server for walking directions (defaults to the public FOSSGIS foot router) |
 | `APP_URL` | URL where the app is hosted (used for self-referential links) |
 
 Never commit your `.env` file.

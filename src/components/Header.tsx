@@ -32,7 +32,7 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="bg-white border-b border-[#e5e7eb] max-w-4xl mx-auto w-full pt-3 pb-4 px-4 sm:px-6">
       {/* Top Banner matching official PreserVenice website format */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 py-2">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 py-2 md:pr-28">
         {/* Left: PreserVenice Official Logo */}
         <div className="flex items-center gap-3 shrink-0">
           <button

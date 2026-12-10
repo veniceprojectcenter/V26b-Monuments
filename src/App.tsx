@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { APIProvider } from '@vis.gl/react-google-maps';
 import { Header } from './components/Header';
 import { LagoonRadar } from './components/LagoonRadar';
 import { CuratedTrails } from './components/CuratedTrails';
@@ -15,6 +14,8 @@ import { SupportScreen } from './components/SupportScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 import { LensScreen } from './components/LensScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { LanguageToggle } from './components/LanguageToggle';
+import { Language, readStoredLanguage, useDomTranslation } from './i18n';
 import { MONUMENTS, FEATURED_MONUMENT_ID } from './data/monuments';
 import {
   ActiveTab,
@@ -25,16 +26,11 @@ import {
 } from './types';
 
 export default function App() {
+  const [language, setLanguage] = useState<Language>(readStoredLanguage);
+  useDomTranslation(language);
   const [activeTab, setActiveTab] = useState<ActiveTab>('explore');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<MonumentCategory | 'All'>('All');
-  const [quotaExceeded, setQuotaExceeded] = useState<boolean>(() => {
-    try {
-      return typeof window !== 'undefined' && Boolean(window.sessionStorage?.getItem('pv_gmp_quota_exceeded'));
-    } catch {
-      return false;
-    }
-  });
 
   // Modals & Sheets
   const [isGisMapOpen, setIsGisMapOpen] = useState(false);
@@ -50,18 +46,6 @@ export default function App() {
 
   // Saved user custom route items (anchored to valid Survey123 record)
   const [savedRouteIds, setSavedRouteIds] = useState<string[]>([MONUMENTS[0].id]);
-
-  // Listen for Google Maps quota events
-  React.useEffect(() => {
-    const handleQuota = () => setQuotaExceeded(true);
-    const handleQuotaReset = () => setQuotaExceeded(false);
-    window.addEventListener('gmp-quota-exceeded', handleQuota);
-    window.addEventListener('gmp-quota-reset', handleQuotaReset);
-    return () => {
-      window.removeEventListener('gmp-quota-exceeded', handleQuota);
-      window.removeEventListener('gmp-quota-reset', handleQuotaReset);
-    };
-  }, []);
 
   React.useEffect(() => {
     if (isGisMapOpen) {
@@ -85,8 +69,6 @@ export default function App() {
       document.body.style.overscrollBehavior = prevOverscroll;
     };
   }, [hasOpenModal]);
-
-  const mapsApiKey = ((import.meta as any).env.VITE_GOOGLE_MAPS_API_KEY as string) || '';
 
   // Filter parameters aligned strictly with Survey123 dataset fields
   const [selectedSestiere, setSelectedSestiere] = useState<Sestiere | 'All'>('All');
@@ -129,25 +111,10 @@ export default function App() {
 
   const appContent = (
     <div className="min-h-screen w-full overflow-visible overscroll-auto bg-[#ffffff] text-[#111827] selection:bg-[#fee2e2] selection:text-[#b91c1c] flex flex-col justify-between">
-      {/* Sticky Google Maps Quota Warning Banner */}
-      {quotaExceeded && (
-        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
-          <span>
-            Google Maps Platform quota reached. If you are the app owner, visit{' '}
-            <a
-              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline font-semibold text-amber-950 hover:text-amber-800"
-            >
-              maps developer site
-            </a>{' '}
-            for instructions to update your account.
-          </span>
-        </div>
-      )}
+      {/* EN / IT language switch, pinned top-right on every tab (below modals, above content) */}
+      <LanguageToggle language={language} onChange={setLanguage} />
 
-      {/* Explore Tab (kept mounted via CSS to avoid remounting Google Map across tab switches) */}
+      {/* Explore Tab (kept mounted via CSS to avoid remounting the map across tab switches) */}
       <main
         className={activeTab === 'explore' ? 'pb-20 overflow-visible overscroll-auto' : 'hidden'}
         aria-hidden={activeTab !== 'explore'}
@@ -184,7 +151,6 @@ export default function App() {
         {/* Nearby Dorsoduro Radar Section */}
         <LagoonRadar
           isVisible={activeTab === 'explore'}
-          quotaExceeded={quotaExceeded}
           onLaunchGis={() => {
             setActiveRouteForMap(null);
             setGisTargetCoords(null);
@@ -342,68 +308,25 @@ export default function App() {
         savedRoutesCount={savedRouteIds.length}
       />
 
-      {/* Full GIS Cartography Modal with Google Maps & Active Route (lazy-mounted on first open, kept mounted thereafter) */}
-      {(isGisMapOpen || hasOpenedGisMap) &&
-        (mapsApiKey && !quotaExceeded ? (
-          <APIProvider
-            apiKey={mapsApiKey}
-            libraries={['places', 'marker', 'routes', 'geometry']}
-            language="en"
-            region="IT"
-            onError={(err) => {
-              const msg = String((err as any)?.message || err || '');
-              if (
-                msg.includes('OverQuota') ||
-                msg.includes('Quota') ||
-                msg.includes('OVER_QUERY_LIMIT') ||
-                msg.includes('RESOURCE_EXHAUSTED')
-              ) {
-                try {
-                  sessionStorage.setItem('pv_gmp_quota_exceeded', String(Date.now()));
-                } catch {
-                  // Ignore storage errors
-                }
-                window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
-              }
-            }}
-          >
-            <GisMapModal
-              isOpen={isGisMapOpen}
-              onClose={() => setIsGisMapOpen(false)}
-              onSelectMonument={(m) => setSelectedMonumentForModal(m)}
-              targetCoords={gisTargetCoords}
-              activeRoute={activeRouteForMap}
-              activeStopIndex={activeStopIndexForMap}
-              onClearActiveRoute={() => setActiveRouteForMap(null)}
-              quotaExceeded={quotaExceeded}
-              onOpenTrailPhotosInMenu={(trail) => {
-                setSelectedTrailForNavigation(trail);
-                setActiveRouteForMap(trail);
-                setIsGisMapOpen(false);
-                setActiveTab('routes');
-                setOpenTrailPhotosNonce((n) => n + 1);
-              }}
-            />
-          </APIProvider>
-        ) : (
-          <GisMapModal
-            isOpen={isGisMapOpen}
-            onClose={() => setIsGisMapOpen(false)}
-            onSelectMonument={(m) => setSelectedMonumentForModal(m)}
-            targetCoords={gisTargetCoords}
-            activeRoute={activeRouteForMap}
-            activeStopIndex={activeStopIndexForMap}
-            onClearActiveRoute={() => setActiveRouteForMap(null)}
-            quotaExceeded={quotaExceeded}
-            onOpenTrailPhotosInMenu={(trail) => {
-              setSelectedTrailForNavigation(trail);
-              setActiveRouteForMap(trail);
-              setIsGisMapOpen(false);
-              setActiveTab('routes');
-              setOpenTrailPhotosNonce((n) => n + 1);
-            }}
-          />
-        ))}
+      {/* Full GIS Cartography Modal (OpenStreetMap) & Active Route (lazy-mounted on first open, kept mounted thereafter) */}
+      {(isGisMapOpen || hasOpenedGisMap) && (
+        <GisMapModal
+          isOpen={isGisMapOpen}
+          onClose={() => setIsGisMapOpen(false)}
+          onSelectMonument={(m) => setSelectedMonumentForModal(m)}
+          targetCoords={gisTargetCoords}
+          activeRoute={activeRouteForMap}
+          activeStopIndex={activeStopIndexForMap}
+          onClearActiveRoute={() => setActiveRouteForMap(null)}
+          onOpenTrailPhotosInMenu={(trail) => {
+            setSelectedTrailForNavigation(trail);
+            setActiveRouteForMap(trail);
+            setIsGisMapOpen(false);
+            setActiveTab('routes');
+            setOpenTrailPhotosNonce((n) => n + 1);
+          }}
+        />
+      )}
 
       {/* Monument Detail Archival Modal */}
       <MonumentDetailModal

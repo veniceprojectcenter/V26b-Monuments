@@ -135,7 +135,7 @@ export const CollectionScreen: React.FC<CollectionScreenProps> = ({
           </h1>
           <p className="text-xs text-[#6b7280] mt-1 tabular-nums">
             {activeCategory === 'Collections'
-              ? `${REGIONAL_COLLECTIONS.length} regional collections across Venice (${MONUMENTS.length} artworks)`
+              ? `${REGIONAL_COLLECTIONS.length} regional collections across Venice (${REGIONAL_COLLECTIONS.reduce((n, c) => n + c.artworks.length, 0)} artworks)`
               : `${filteredMonuments.length} of ${MONUMENTS.length} cataloged artworks across ${DATASET_STATS.regionsCount} Venice regions`}
           </p>
         </div>

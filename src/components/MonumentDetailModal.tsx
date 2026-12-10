@@ -14,6 +14,7 @@ import {
 import { Monument } from '../types';
 import { ImageLightboxModal } from './ImageLightboxModal';
 import { ArtworkImage } from './ArtworkImage';
+import { PreserveniceDetails } from './PreserveniceDetails';
 
 interface MonumentDetailModalProps {
   monument: Monument | null;
@@ -280,6 +281,8 @@ export const MonumentDetailModal: React.FC<MonumentDetailModalProps> = ({
                   {monument.generalNotes || 'No field notes recorded for this artwork.'}
                 </p>
               </div>
+
+              <PreserveniceDetails code={monument.monumentCode} />
 
               {/* Source Attachment Manifest */}
               <div>
